@@ -119,6 +119,45 @@
   .tick .d.up { color: #4fe0a0; }
   .tick .d.dn { color: #ff7d92; }
 
+  /* ============ 실시간 브리핑 (consolidated speaker feed) ============ */
+  .briefing-panel {
+    margin: 6px 16px 0; flex: 0 0 auto;
+    border-radius: 14px;
+    background: linear-gradient(180deg, var(--screen), var(--screen2));
+    border: 1px solid rgba(0,0,0,0.25);
+    box-shadow: 0 1px 0 rgba(255,255,255,0.6), 0 10px 26px rgba(80,60,30,0.2);
+    color: #e9eef7; display: flex; flex-direction: column; overflow: hidden;
+  }
+  .briefing-head {
+    display: flex; align-items: center; gap: 9px;
+    padding: 7px 14px; border-bottom: 1px solid rgba(255,255,255,0.08);
+  }
+  .briefing-head .btitle {
+    font-size: 11px; letter-spacing: 0.08em; color: #b7c2d8; font-weight: 700;
+  }
+  .briefing-head .bf-dot {
+    width: 6px; height: 6px; border-radius: 50%; background: #ff5d76;
+    box-shadow: 0 0 8px #ff5d76; animation: pulse 1.15s infinite;
+  }
+  .briefing-head .bf-hint { margin-left: auto; font-size: 9.5px; color: #7484a0; letter-spacing: 0.04em; }
+  .briefing-body {
+    padding: 6px 14px 8px; display: flex; flex-direction: column; gap: 4px;
+    height: 108px; overflow-y: auto;
+  }
+  .bf-row {
+    display: flex; gap: 8px; align-items: baseline; font-size: 11.5px;
+    line-height: 1.4; transition: opacity .3s;
+  }
+  .bf-tag {
+    flex: 0 0 auto; font-size: 9.5px; font-weight: 700; padding: 1px 8px;
+    border-radius: 9px; border: 1px solid currentColor; white-space: nowrap;
+  }
+  .bf-text {
+    color: #dbe3f2; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    min-width: 0;
+  }
+  .briefing-empty { color: #8493b0; font-size: 11px; display: flex; align-items: center; justify-content: center; height: 100%; }
+
   /* ============ MID ROW (office floor + held panel) ============ */
   .mid-row {
     flex: 1; min-height: 0; margin: 6px 16px 0;
@@ -159,13 +198,20 @@
     background: repeating-linear-gradient(0deg, transparent 0 78px, rgba(120,80,30,0.05) 78px 80px);
   }
 
-  /* a vertical zone column */
+  /* a vertical zone column — all three zones align to the TOP so the
+     zone-head labels sit on one shared horizontal line */
   .zone {
     position: relative; display: flex; flex-direction: column; gap: 12px;
-    justify-content: center;
+    justify-content: flex-start;
   }
-  .zone.center { justify-content: center; }
-  .zone.decision { justify-content: center; gap: 10px; }
+  .zone.center { justify-content: flex-start; }
+  .zone.decision { justify-content: flex-start; gap: 10px; }
+  /* balance the pipeline visually: the single trader desk (center) and the
+     risk/fund-manager/telegram stack (decision) get a little top margin so
+     they don't feel stranded right under the header while analysis (two
+     stacked teams) fills more vertical space */
+  .zone.center .team { margin-top: 40px; }
+  .zone.decision .team:first-child { margin-top: 6px; }
   /* 존(팀 구역)을 배경·테두리로 뚜렷하게 구분 */
   .zone.analysis, .zone.center, .zone.decision {
     padding: 8px 14px 14px; border-radius: 16px; border: 1.5px solid transparent;
@@ -493,6 +539,18 @@
   </div>
 </div>
 
+<!-- ============ 실시간 브리핑 (모든 팀 발언 통합 피드) ============ -->
+<div class="briefing-panel">
+  <div class="briefing-head">
+    <span class="btitle">🗞 실시간 브리핑</span>
+    <span class="bf-dot"></span>
+    <span class="bf-hint">최근 5건</span>
+  </div>
+  <div class="briefing-body" id="briefingBody">
+    <div class="briefing-empty" id="briefingEmpty">발언 대기 중...</div>
+  </div>
+</div>
+
 <!-- ============ OFFICE FLOOR + 보유종목 시세 보드 ============ -->
 <div class="mid-row">
   <div class="floor-wrap">
@@ -726,7 +784,13 @@ function fitFloor() {
   s = Math.max(0.35, Math.min(1.6, s));
   curScale = s;
   var left = Math.round((w - DESIGN_W * s) / 2);
-  var top = Math.round((h - DESIGN_H * s) / 2);
+  // bottom-anchor (with a little breathing room) instead of vertical
+  // centering, so the floor's bottom edge lines up with the held panel's
+  // bottom edge on the right. getBoundingClientRect()-based math elsewhere
+  // (flyPacket, positionBubble) reads live rects, so it stays correct
+  // regardless of this anchor.
+  var bottomGap = 10;
+  var top = Math.max(0, Math.round(h - DESIGN_H * s - bottomGap));
   floorScaleEl.style.left = left + "px";
   floorScaleEl.style.top = top + "px";
   floorScaleEl.style.transform = "scale(" + s + ")";
@@ -967,6 +1031,48 @@ function flyPacket(fromId, toId) {
   });
 }
 
+/* ---------- 실시간 브리핑: 모든 팀 발언을 하나의 피드로 통합 ---------- */
+var FEED_MAP = {
+  "analysts|manager": { label: "🔎 애널리스트", color: "var(--blue)" },
+  "research|bull":    { label: "🐂 Bull",       color: "var(--green)" },
+  "research|bear":    { label: "🐻 Bear",       color: "var(--red)" },
+  "research|manager": { label: "⚖ 리서치팀장",  color: "var(--gold)" },
+  "risk|risky":       { label: "⚡ 공격형",     color: "var(--amber)" },
+  "risk|neutral":     { label: "⚖ 중립형",     color: "var(--amber)" },
+  "risk|safe":        { label: "🛡 보수형",     color: "var(--amber)" },
+  "risk|manager":     { label: "🛡 리스크팀장",  color: "var(--gold)" }
+};
+var FEED_MAX = 5;
+var feedItems = [];
+function pushFeed(stage, speaker, text) {
+  if (!text) return;
+  var m = FEED_MAP[stage + "|" + speaker];
+  var label = m ? m.label : (STAGE_LABEL[stage] || stage);
+  var color = m ? m.color : ((TEAM_ACCENT[stage] && TEAM_ACCENT[stage].c) || "var(--muted)");
+  feedItems.push({ label: label, color: color, text: String(text) });
+  if (feedItems.length > 50) feedItems.shift();  // cap history, only last FEED_MAX are rendered
+  renderFeed();
+}
+function renderFeed() {
+  var body = document.getElementById("briefingBody");
+  var empty = document.getElementById("briefingEmpty");
+  if (!body) return;
+  if (!feedItems.length) {
+    body.innerHTML = '<div class="briefing-empty" id="briefingEmpty">발언 대기 중...</div>';
+    return;
+  }
+  var shown = feedItems.slice(-FEED_MAX);
+  body.innerHTML = shown.map(function (it, idx) {
+    var fade = 1 - (shown.length - 1 - idx) * 0.16;  // newest = 1, older entries fade slightly
+    fade = Math.max(0.42, fade);
+    return '<div class="bf-row" style="opacity:' + fade + '">' +
+      '<span class="bf-tag" style="color:' + it.color + '">' + escapeHtml(it.label) + '</span>' +
+      '<span class="bf-text">' + escapeHtml(it.text) + '</span></div>';
+  }).join("");
+  body.scrollTop = body.scrollHeight;  // auto-scroll to newest (bottom)
+}
+function clearFeed() { feedItems = []; renderFeed(); }
+
 /* ---------- state ---------- */
 var counters = { llm: 0, decisions: 0 };
 var lastAnchor = null;
@@ -1006,6 +1112,7 @@ function onStageStart(stage) {
 }
 
 function onMessage(p, ticker) {
+  pushFeed(p.stage, p.speaker, p.content);  // consolidated "실시간 브리핑" feed (in addition to the desk bubble below)
   var deskId = speakerToDesk(p.stage, p.speaker);
   if (!deskId) return Promise.resolve();
   if (teamEls[p.stage]) teamEls[p.stage].classList.add("lit");
@@ -1102,6 +1209,7 @@ function clearBoard() {
   });
   lastAnchor = null;
   lastBubbleDesk = {};
+  clearFeed();
   counters.llm = 0; counters.decisions = 0;
   var le = document.getElementById("statLlm"); le.dataset.val = 0; le.textContent = "0";
   var de = document.getElementById("statDec"); de.dataset.val = 0; de.textContent = "0";
