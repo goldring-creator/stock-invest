@@ -83,5 +83,14 @@ def finalize(run_id: str, ticker: str, risk_result: dict,
         if d["quantity"] <= 0:
             d.update(action="HOLD", quantity=0)
 
+    if d["action"] == "SELL":
+        held = positions.get(ticker, {}).get("qty", 0)
+        if d["quantity"] > held:
+            d["quantity"] = held
+            d["constraints_applied"].append("SELL 보유수량 한도로 축소")
+        if d["quantity"] <= 0:
+            d.update(action="HOLD", quantity=0)
+            d["constraints_applied"].append("미보유 종목 SELL 차단")
+
     events.save_decision(run_id, ticker, "fund_manager", d)
     return d

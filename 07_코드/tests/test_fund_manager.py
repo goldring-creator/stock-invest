@@ -59,3 +59,38 @@ def test_sell_passes_through(tmp_db):
                     _portfolio(positions={"005930": {"qty": 5, "value": 350_000}}),
                     70000)
     assert d["action"] == "SELL" and d["vetoed"] is False   # 거부권은 BUY에만
+
+
+def test_sell_of_unheld_ticker_blocked(tmp_db):
+    _seed_sector()
+    sell = dict(RISK_BUY, action="SELL", quantity=3)
+    d = fm.finalize("r1", "005930", sell, "FLAG", _portfolio(), 70000)
+    assert d["action"] == "HOLD" and d["quantity"] == 0
+    assert d["vetoed"] is False
+
+
+def test_sell_clamped_to_holdings(tmp_db):
+    _seed_sector()
+    sell = dict(RISK_BUY, action="SELL", quantity=10)
+    d = fm.finalize("r1", "005930", sell, "FLAG",
+                    _portfolio(positions={"005930": {"qty": 4, "value": 280_000}}),
+                    70000)
+    assert d["action"] == "SELL" and d["quantity"] == 4
+
+
+def test_sector_cap_blocks_buy(tmp_db):
+    _seed_sector()
+    # 총자산 1000만원, 섹터 한도 40%(400만원). 기존 보유 360만원 + 매수 49만원 = 409만원 → 초과
+    positions = {"005930": {"qty": 30, "value": 3_600_000}}
+    d = fm.finalize("r1", "005930", RISK_BUY, "FLAG",
+                    _portfolio(positions=positions), 70000)
+    assert d["action"] == "HOLD"
+    assert any("섹터" in c for c in d["constraints_applied"])
+
+
+def test_min_cash_shrinks_quantity(tmp_db):
+    _seed_sector()
+    # 총자산 1000만원, 현금 10% 유지선 100만원. 현금 130만원 → 여유 30만원 → 4주 한도
+    d = fm.finalize("r1", "005930", RISK_BUY, "FLAG",
+                    _portfolio(cash=1_300_000), 70000)
+    assert d["action"] == "BUY" and d["quantity"] == 4
