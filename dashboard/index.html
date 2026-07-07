@@ -338,6 +338,77 @@
     .stats { grid-template-columns: repeat(2, 1fr); }
     .stage-now { margin-left: 0; }
   }
+
+  /* ============ MID ROW (floor + held-price side panel) ============ */
+  .mid-row {
+    flex: 1; min-height: 0; margin: 4px 14px 0;
+    display: flex; gap: 10px; align-items: stretch;
+  }
+  .mid-row .floor-wrap { margin: 0; }
+
+  /* ============ HELD-PRICE SIDE PANEL ============ */
+  .held-panel {
+    flex: 0 0 236px; width: 236px;
+    border: 1px solid var(--line); border-radius: 12px;
+    background: radial-gradient(400px 200px at 90% 0%, rgba(69,230,255,0.08), transparent 70%),
+      linear-gradient(180deg, #0a1226, #070b18);
+    box-shadow: 0 0 0 1px rgba(69,230,255,0.06), 0 18px 40px rgba(0,0,0,0.5) inset;
+    display: flex; flex-direction: column; overflow: hidden;
+  }
+  .held-head {
+    padding: 10px 12px 8px; border-bottom: 1px solid var(--line);
+    display: flex; flex-direction: column; gap: 4px;
+  }
+  .held-head .htitle {
+    font-size: 11px; letter-spacing: 0.1em; color: var(--muted);
+    text-transform: uppercase; display: flex; align-items: center; gap: 6px;
+  }
+  .held-head .htitle .lbl { color: var(--neon); text-shadow: 0 0 8px rgba(69,230,255,0.5); }
+  .badge {
+    font-size: 9px; letter-spacing: 0.04em; padding: 1px 6px; border-radius: 8px;
+    border: 1px solid currentColor; white-space: nowrap;
+  }
+  .badge.demo { color: var(--amber); }
+  .badge.closed { color: var(--muted); }
+  .held-sub { font-size: 9.5px; color: var(--muted); display: flex; justify-content: space-between; gap: 6px; }
+  .held-body {
+    position: relative; flex: 1; min-height: 200px; padding: 6px 8px 8px; overflow: hidden;
+  }
+  .held-page {
+    position: absolute; inset: 6px 8px 8px; display: flex; flex-direction: column; gap: 4px;
+    opacity: 0; transform: translateX(10px);
+    transition: opacity .45s ease, transform .45s ease;
+    pointer-events: none;
+  }
+  .held-page.show { opacity: 1; transform: translateX(0); pointer-events: auto; }
+  .held-row {
+    display: flex; align-items: center; justify-content: space-between; gap: 6px;
+    padding: 7px 8px; border-radius: 8px; border: 1px solid var(--line);
+    background: rgba(13,22,48,0.55);
+    font-size: 11.5px;
+  }
+  .held-row .hn { color: var(--ink); font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 78px; }
+  .held-row .hp { font-family: "SF Mono", Menlo, monospace; color: var(--ink); font-weight: 700; text-align: right; }
+  .held-row .hd { font-weight: 700; text-align: right; min-width: 54px; }
+  .held-row .hd.up { color: var(--green); text-shadow: 0 0 8px rgba(47,255,168,0.6); }
+  .held-row .hd.dn { color: var(--red); text-shadow: 0 0 8px rgba(255,77,109,0.6); }
+  .held-empty {
+    height: 100%; display: flex; align-items: center; justify-content: center;
+    color: var(--muted); font-size: 11.5px; text-align: center; padding: 12px;
+  }
+  .held-dots {
+    display: flex; justify-content: center; gap: 5px; padding: 0 0 8px;
+  }
+  .held-dots .dot2 {
+    width: 5px; height: 5px; border-radius: 50%; background: var(--line);
+    transition: background .3s, box-shadow .3s;
+  }
+  .held-dots .dot2.on { background: var(--neon); box-shadow: 0 0 6px rgba(69,230,255,0.8); }
+
+  @media (max-width: 900px) {
+    .mid-row { flex-direction: column; }
+    .held-panel { display: none; }
+  }
 </style>
 </head>
 <body>
@@ -383,13 +454,33 @@
   </div>
 </div>
 
-<!-- ============ PIXEL OFFICE FLOOR ============ -->
-<div class="floor-wrap">
-  <div class="floor">
-    <div class="floor-inner" id="floor">
-      <div class="packet-layer" id="packetLayer"></div>
-      <!-- teams injected here -->
+<!-- ============ PIXEL OFFICE FLOOR + 보유종목 사이드 패널 ============ -->
+<div class="mid-row">
+  <div class="floor-wrap">
+    <div class="floor">
+      <div class="floor-inner" id="floor">
+        <div class="packet-layer" id="packetLayer"></div>
+        <!-- teams injected here -->
+      </div>
     </div>
+  </div>
+
+  <div class="held-panel" id="heldPanel">
+    <div class="held-head">
+      <div class="htitle">
+        <span class="lbl">◆ 보유종목 시세</span>
+        <span class="badge demo" id="heldDemoBadge" style="display:none;">샘플</span>
+        <span class="badge closed" id="heldMarketBadge" style="display:none;">장마감/지연</span>
+      </div>
+      <div class="held-sub">
+        <span id="heldCount">0종목</span>
+        <span id="heldUpdated">—</span>
+      </div>
+    </div>
+    <div class="held-body" id="heldBody">
+      <div class="held-empty" id="heldEmpty">보유 종목 없음</div>
+    </div>
+    <div class="held-dots" id="heldDots"></div>
   </div>
 </div>
 
@@ -911,6 +1002,123 @@ setInterval(loadSummary, 5000);
 setInterval(tickClock, 1000);
 loadSummary();
 tickClock();
+
+/* ============ 보유종목 실시간 시세 사이드 패널 ============ */
+(function () {
+  var PAGE_SIZE = 5;
+  var POLL_MS = 10000;   // KIS 요청 제한 존중 — 10초 간격 이상으로 빠르게 하지 않음
+  var ROTATE_MS = 4000;  // 페이지 자동 전환 간격
+
+  var bodyEl = document.getElementById("heldBody");
+  var emptyEl = document.getElementById("heldEmpty");
+  var dotsEl = document.getElementById("heldDots");
+  var demoBadge = document.getElementById("heldDemoBadge");
+  var marketBadge = document.getElementById("heldMarketBadge");
+  var countEl = document.getElementById("heldCount");
+  var updatedEl = document.getElementById("heldUpdated");
+
+  var pages = [];       // array of arrays (each up to PAGE_SIZE rows)
+  var pageEls = [];     // rendered .held-page DOM nodes
+  var curPage = 0;
+  var rotateTimer = null;
+
+  function fmtPrice(n) {
+    n = Number(n) || 0;
+    return n.toLocaleString("ko-KR");
+  }
+
+  function rowHtml(row) {
+    var up = Number(row.change_rate) >= 0;
+    var arrow = up ? "▲" : "▼";
+    var rate = Math.abs(Number(row.change_rate) || 0).toFixed(2);
+    return (
+      '<div class="held-row">' +
+      '<span class="hn">' + escapeHtml(row.name || row.ticker || "") + "</span>" +
+      '<span class="hp">' + fmtPrice(row.price) + "</span>" +
+      '<span class="hd ' + (up ? "up" : "dn") + '">' + arrow + " " + rate + "%</span>" +
+      "</div>"
+    );
+  }
+
+  function clearRotate() {
+    if (rotateTimer) { clearInterval(rotateTimer); rotateTimer = null; }
+  }
+
+  function showPage(idx) {
+    if (!pageEls.length) return;
+    curPage = ((idx % pageEls.length) + pageEls.length) % pageEls.length;
+    for (var i = 0; i < pageEls.length; i++) {
+      pageEls[i].classList.toggle("show", i === curPage);
+    }
+    var dots = dotsEl.querySelectorAll(".dot2");
+    for (var d = 0; d < dots.length; d++) {
+      dots[d].classList.toggle("on", d === curPage);
+    }
+  }
+
+  function render(data) {
+    var held = (data && data.held) || [];
+
+    demoBadge.style.display = data && data.demo ? "" : "none";
+    marketBadge.style.display = data && data.market_open === false ? "" : "none";
+    countEl.textContent = held.length + "종목";
+    updatedEl.textContent = new Date().toLocaleTimeString("ko-KR");
+
+    clearRotate();
+    bodyEl.innerHTML = "";
+    dotsEl.innerHTML = "";
+    pages = [];
+    pageEls = [];
+    curPage = 0;
+
+    if (!held.length) {
+      var emptyDiv = document.createElement("div");
+      emptyDiv.className = "held-empty";
+      emptyDiv.textContent = "보유 종목 없음";
+      bodyEl.appendChild(emptyDiv);
+      return;
+    }
+
+    for (var i = 0; i < held.length; i += PAGE_SIZE) {
+      pages.push(held.slice(i, i + PAGE_SIZE));
+    }
+
+    pages.forEach(function (pageRows, idx) {
+      var pageDiv = document.createElement("div");
+      pageDiv.className = "held-page";
+      pageDiv.innerHTML = pageRows.map(rowHtml).join("");
+      bodyEl.appendChild(pageDiv);
+      pageEls.push(pageDiv);
+
+      if (pages.length > 1) {
+        var dot = document.createElement("span");
+        dot.className = "dot2";
+        dotsEl.appendChild(dot);
+      }
+    });
+
+    showPage(0);
+
+    if (pages.length > 1) {
+      rotateTimer = setInterval(function () {
+        showPage(curPage + 1);
+      }, ROTATE_MS);
+    }
+  }
+
+  async function pollHeld() {
+    try {
+      var res = await fetch("/held_prices");
+      var data = await res.json();
+      render(data);
+    } catch (e) {
+      render({ held: [], market_open: false, demo: false });
+    }
+  }
+
+  setInterval(pollHeld, POLL_MS);
+  pollHeld();
+})();
 </script>
 </body>
 </html>
