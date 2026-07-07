@@ -64,8 +64,11 @@ def review(run_id: str, ticker: str, trader_decision: dict,
         if result["action"] == "HOLD":
             result["quantity"] = 0
         result["risk_adjustment"] = str(verdict.get("risk_adjustment", ""))[:500]
-        result["confidence"] = int(verdict.get("confidence",
-                                               trader_decision["confidence"]) or 0)
+        try:
+            result["confidence"] = int(verdict.get(
+                "confidence", trader_decision["confidence"]) or 0)
+        except (TypeError, ValueError):
+            result["confidence"] = trader_decision["confidence"]
     except llm.LLMJsonError:
         pass
     result["transcript"] = transcript

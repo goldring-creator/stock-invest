@@ -63,10 +63,14 @@ def run_debate(run_id: str, ticker: str, reports: List[AnalystReport],
     winner = verdict.get("winner", "")
     if winner not in ("BULL", "BEAR"):
         winner = "BEAR"                       # 판정 불능 시 보수적
+    try:
+        confidence = int(verdict.get("confidence", 0) or 0)
+    except (TypeError, ValueError):
+        confidence = 0
     result = {
         "winner": winner,
         "thesis": str(verdict.get("thesis", "판정 실패 — 보수적 처리")),
-        "confidence": int(verdict.get("confidence", 0) or 0),
+        "confidence": confidence,
         "key_points": [str(p) for p in verdict.get("key_points", [])][:5],
         "transcript": transcript,
     }

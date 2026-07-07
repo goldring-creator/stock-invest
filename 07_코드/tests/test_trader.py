@@ -35,3 +35,21 @@ def test_sell_without_position_becomes_hold(tmp_db, monkeypatch):
         "action": "SELL", "quantity": 5})
     d = trader.decide("r1", "005930", REPORTS, RESEARCH, PORTFOLIO, price=70000)
     assert d["action"] == "HOLD"
+
+
+def test_nonpositive_price_forces_hold(tmp_db, monkeypatch):
+    """가격이 0 이하(호가 이상)면 BUY 캡 로직을 건너뛰지 않고 HOLD로 강제."""
+    monkeypatch.setattr(trader.llm, "call_json", lambda *a, **k: {
+        "action": "BUY", "quantity": 10, "rationale": "r", "confidence": 80})
+    d = trader.decide("r1", "005930", REPORTS, RESEARCH, PORTFOLIO, price=0)
+    assert d["action"] == "HOLD"
+    assert d["quantity"] == 0
+
+
+def test_nonnumeric_confidence_defaults(tmp_db, monkeypatch):
+    """LLM이 confidence로 숫자가 아닌 값을 반환해도 예외 없이 기본값(0)으로 처리."""
+    monkeypatch.setattr(trader.llm, "call_json", lambda *a, **k: {
+        "action": "HOLD", "quantity": 0, "confidence": "high"})
+    d = trader.decide("r1", "005930", REPORTS, RESEARCH, PORTFOLIO, price=70000)
+    assert d["confidence"] == 0
+    assert isinstance(d["confidence"], int)

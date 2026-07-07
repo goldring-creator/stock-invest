@@ -42,6 +42,10 @@ def decide(run_id: str, ticker: str, reports: List[AnalystReport],
     except (TypeError, ValueError):
         qty = 0
 
+    if action == "BUY" and price <= 0:
+        action = "HOLD"
+        qty = 0
+
     if action == "BUY" and price > 0:
         cap_order = MAX_ORDER_KRW // price
         cap_cash = portfolio.get("cash", 0) // price
@@ -55,11 +59,16 @@ def decide(run_id: str, ticker: str, reports: List[AnalystReport],
     if action == "HOLD":
         qty = 0
 
+    try:
+        confidence = int(raw.get("confidence", 0) or 0)
+    except (TypeError, ValueError):
+        confidence = 0
+
     decision = {
         "action": action, "ticker": ticker, "quantity": qty,
         "order_type": "MARKET",
         "rationale": str(raw.get("rationale", "판단 실패 — 보유"))[:1000],
-        "confidence": int(raw.get("confidence", 0) or 0),
+        "confidence": confidence,
     }
     events.save_decision(run_id, ticker, "trader", decision)
     return decision
