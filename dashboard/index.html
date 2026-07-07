@@ -226,7 +226,7 @@
   /* speech bubble — one active bubble per team, clamped, wraps, never clipped */
   .bubble {
     position: absolute; bottom: 100%; left: 50%; transform: translate(-50%, 8px);
-    width: 220px; max-width: 240px; margin-bottom: 8px;
+    width: max-content; min-width: 72px; max-width: 240px; margin-bottom: 8px;
     background: var(--panel); border: 1px solid var(--line2);
     border-radius: 12px; padding: 9px 12px;
     font-size: 11.5px; line-height: 1.5; color: var(--ink);
@@ -250,6 +250,11 @@
   .desk .bubble.flip.show { transform: translate(0, 0); }
   .bubble.flip::after { left: auto; right: 18px; transform: translateX(0); }
   .bubble.flip::before { left: auto; right: 18px; transform: translateX(1px); }
+  /* opens rightward when the desk sits near the left edge of the floor */
+  .bubble.flipL { left: 0; right: auto; transform: translate(0, 8px); }
+  .desk .bubble.flipL.show { transform: translate(0, 0); }
+  .bubble.flipL::after { left: 18px; right: auto; transform: translateX(0); }
+  .bubble.flipL::before { left: 18px; right: auto; transform: translateX(1px); }
   .bubble .caret { display: inline-block; width: 6px; color: var(--blue); animation: blink .8s steps(1) infinite; }
   @keyframes blink { 50% { opacity: 0; } }
 
@@ -911,7 +916,10 @@ function positionBubble(deskId) {
   var margin = 10 * s;
   var deskCenterX = deskRect.left + deskRect.width / 2;
   var overflowsRight = (deskCenterX + half) > (floorRect.right - margin);
-  rec.bubble.classList.toggle("flip", !!overflowsRight);
+  var overflowsLeft = (deskCenterX - half) < (floorRect.left + margin);
+  // 왼쪽 끝은 오른쪽으로 열고(flipL), 오른쪽 끝은 왼쪽으로 열어(flip) 잘림 방지
+  rec.bubble.classList.toggle("flipL", !!overflowsLeft);
+  rec.bubble.classList.toggle("flip", !!overflowsRight && !overflowsLeft);
 }
 
 /* fly a glowing packet from one desk to another; returns promise */
