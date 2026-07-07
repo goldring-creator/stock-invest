@@ -86,11 +86,18 @@ def check_domestic(trader: KisTrader) -> list:
     sell_targets = []
     try:
         bal = trader.get_balance()
-        for h in bal.get("holdings", []):
+        holdings = bal.get("holdings", [])
+        # 동적 매도 정책 우선 (position_exit_policy에 있는 종목)
+        from team.exit_policy import check_triggers
+        prices = {h["ticker"]: h["current_price"] for h in holdings}
+        dynamic_hits = {hit["ticker"]: hit for hit in check_triggers(prices)}
+        for h in holdings:
             pnl_rate = h["pnl_rate"]
             hold_days = _trading_days_held(trader, h["ticker"], "KR")
             reason = None
-            if pnl_rate >= TAKE_PROFIT_PCT:
+            if h["ticker"] in dynamic_hits:
+                reason = dynamic_hits[h["ticker"]]["trigger"]
+            elif pnl_rate >= TAKE_PROFIT_PCT:
                 reason = "익절"
             elif pnl_rate <= -STOP_LOSS_PCT:
                 reason = "손절"

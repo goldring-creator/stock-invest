@@ -67,15 +67,92 @@ def phase_report():
     return report_run()
 
 
+def phase_universe():
+    """월 1회 — 유니버스 갱신."""
+    from team.universe import refresh_universe
+    rows = refresh_universe()
+    tradable = sum(1 for r in rows if r["tradable"])
+    print(f"[universe] {len(rows)}종목 갱신 (매수 가능 {tradable})")
+
+
+def phase_team(dry_run: bool = True):
+    """야간 — 에이전트팀 5단계 파이프라인. 결과는 JSON 파일로 approve에 전달."""
+    import json
+    from pathlib import Path
+    from team.orchestrator import run_cycle
+    out = run_cycle(dry_run=dry_run)
+    result_path = Path(__file__).parent.parent / "08_데이터" / "team_decisions.json"
+    result_path.write_text(json.dumps(out, ensure_ascii=False, indent=2),
+                           encoding="utf-8")
+    print(f"[team] 결정 {len(out['results'])}건 / 스킵 {len(out['skipped'])}건 "
+          f"/ 오류 {len(out['errors'])}건 → {result_path}")
+    for e in out["errors"]:
+        print(f"  [오류] {e}")
+
+
+def phase_approve():
+    """아침 — 텔레그램 승인 발송 + 폴링 + 승인 시 주문 실행."""
+    import json
+    from pathlib import Path
+    from team import approval, exit_policy
+    from notifier import notify
+
+    result_path = Path(__file__).parent.parent / "08_데이터" / "team_decisions.json"
+    if not result_path.exists():
+        print("[approve] team_decisions.json 없음 — phase team 먼저 실행")
+        return
+    out = json.loads(result_path.read_text(encoding="utf-8"))
+
+    def execute(result):
+        from kis_trader import KisTrader
+        trader_cli = KisTrader(dry_run=False)
+        t, qty = result["ticker"], result["quantity"]
+        if result["action"] == "BUY":
+            order_id = trader_cli.buy_market(t, qty)
+            if order_id:
+                vol = result.get("flags", {}).get("volatility_pct", 50.0)
+                from kis_client import KisClient
+                price = KisClient().get_stock_price(t)["price"]
+                exit_policy.init_policy(t, price, vol)
+        elif result["action"] == "SELL":
+            order_id = trader_cli.sell_market(t, qty)
+            if order_id:
+                exit_policy.remove_policy(t)
+        upd = result.get("exit_update")
+        if upd:
+            exit_policy.apply_update(t, upd)
+        notify(f"주문 실행: {result['action']} {t} {qty}주")
+
+    pending = {}
+    for r in out["results"]:
+        if r["action"] == "HOLD" and not r.get("exit_update"):
+            notify(approval.format_decision_message(r))     # 정보만
+            continue
+        if approval.send_approval_request(r) is not None:
+            pending[r["run_id"]] = r
+    for w in out.get("watch_signals", []):
+        notify(f"👀 유니버스 밖 신호: {w['name']} ({w['ticker']}) — {w['reason']}")
+    if pending:
+        status = approval.poll_approvals(pending, execute_fn=execute)
+        print(f"[approve] {status}")
+    else:
+        print("[approve] 승인 대기 건 없음")
+
+
 def main():
     parser = argparse.ArgumentParser(description="AI 주식 자동화 스케줄러")
     parser.add_argument("--phase",
                         choices=["collect", "prepare", "execute", "report",
-                                 "sell", "us_prepare", "us_execute"],
+                                 "sell", "us_prepare", "us_execute",
+                                 "universe", "team", "approve"],
                         required=True)
     parser.add_argument("--market", default="KR",
                         choices=["KR", "US", "ALL"],
                         help="sell phase에서 대상 시장 지정")
+    parser.add_argument("--dry-run", action="store_true", default=True,
+                        help="team phase 실주문 대신 시뮬레이션 (기본값)")
+    parser.add_argument("--live", dest="dry_run", action="store_false",
+                        help="team phase 실주문 모드")
     args = parser.parse_args()
 
     init_db()
@@ -98,6 +175,12 @@ def main():
             phase_us_execute()
         elif args.phase == "report":
             phase_report()
+        elif args.phase == "universe":
+            phase_universe()
+        elif args.phase == "team":
+            phase_team(dry_run=getattr(args, "dry_run", True))
+        elif args.phase == "approve":
+            phase_approve()
         print(f"\n[scheduler] 완료\n")
     except Exception as e:
         err = traceback.format_exc()

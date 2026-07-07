@@ -1,0 +1,1497 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>트레이딩 플로어 · 에이전트 파이프라인</title>
+<style>
+  :root {
+    --wall:  #efe8dd;
+    --wall2: #e4dacb;
+    --floor1:#e6cba1;
+    --floor2:#dcbd8d;
+    --panel: #fffdf8;
+    --panel2:#faf4ea;
+    --ink:   #3b3226;
+    --ink2:  #5c5140;
+    --muted: #948673;
+    --line:  #ddd0bb;
+    --line2: #cabfa8;
+    /* team accents */
+    --blue:  #3f76c9;
+    --purple:#8a63c8;
+    --amber: #d99a2b;
+    --teal:  #2f9e8a;
+    --green: #2f9e6a;
+    --red:   #d1495b;
+    --orange:#e07a3a;
+    --indigo:#4a5bd0;
+    --gold:  #c99a3a;
+    --screen:#151b28;
+    --screen2:#0d1220;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; padding: 0;
+    background:
+      radial-gradient(1400px 700px at 50% -8%, #f7f2e9 0%, var(--wall) 55%),
+      var(--wall);
+    color: var(--ink);
+    font-family: -apple-system, "SF Pro Text", "Helvetica Neue", "Apple SD Gothic Neo",
+      "Malgun Gothic", "Noto Sans KR", sans-serif;
+    overflow: hidden;
+    -webkit-font-smoothing: antialiased;
+  }
+  html, body { height: 100%; }
+  body { display: flex; flex-direction: column; }
+
+  /* ============ TOP : WALL-MOUNTED STATUS DISPLAY ============ */
+  .board {
+    margin: 14px 16px 8px;
+    border-radius: 16px;
+    background: linear-gradient(180deg, var(--screen), var(--screen2));
+    box-shadow:
+      0 1px 0 rgba(255,255,255,0.7),
+      0 18px 40px rgba(80,60,30,0.28),
+      0 2px 0 rgba(0,0,0,0.15);
+    position: relative;
+    overflow: hidden;
+    border: 1px solid rgba(0,0,0,0.25);
+  }
+  /* thin mount bar highlight */
+  .board::before {
+    content: ""; position: absolute; inset: 0; pointer-events: none;
+    background: radial-gradient(700px 240px at 12% 0%, rgba(120,170,255,0.10), transparent 70%);
+  }
+  .board-top {
+    display: flex; align-items: center; gap: 14px;
+    padding: 13px 18px; border-bottom: 1px solid rgba(255,255,255,0.08);
+    flex-wrap: wrap; position: relative; color: #e9eef7;
+  }
+  .live {
+    display: inline-flex; align-items: center; gap: 7px;
+    background: rgba(209,73,91,0.16); color: #ff8a9c;
+    border: 1px solid rgba(209,73,91,0.5);
+    padding: 4px 11px; border-radius: 20px;
+    font-size: 11px; font-weight: 700; letter-spacing: 0.14em;
+  }
+  .live .dot {
+    width: 7px; height: 7px; border-radius: 50%; background: #ff5d76;
+    box-shadow: 0 0 10px #ff5d76; animation: pulse 1.15s infinite;
+  }
+  @keyframes pulse { 0%,100%{opacity:1;transform:scale(1);} 50%{opacity:.25;transform:scale(.6);} }
+
+  .board-title { font-size: 12px; letter-spacing: 0.16em; color: #97a6c2; text-transform: uppercase; font-weight: 600; }
+  .stage-now { margin-left: auto; display: flex; align-items: baseline; gap: 12px; }
+  .stage-now .lbl { font-size: 10px; color: #8493b0; letter-spacing: 0.16em; }
+  .stage-name { font-size: 18px; color: #ffd27a; font-weight: 700; letter-spacing: 0.02em; }
+  .runid { font-size: 11px; color: #6fd6ff; letter-spacing: 0.06em; opacity: 0.9; }
+  .clock { font-size: 11px; color: #8493b0; font-variant-numeric: tabular-nums; }
+
+  /* stat tiles */
+  .stats {
+    display: grid; grid-template-columns: repeat(4, 1fr); gap: 1px;
+    background: rgba(255,255,255,0.06); position: relative;
+  }
+  .stat { background: linear-gradient(180deg, #171e2d, #10151f); padding: 13px 18px; }
+  .stat .k { font-size: 10px; color: #8493b0; letter-spacing: 0.12em; text-transform: uppercase; }
+  .stat .v { font-size: 27px; margin-top: 5px; line-height: 1; font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: 0.01em; }
+  .stat .s { font-size: 10.5px; color: #7484a0; margin-top: 6px; }
+  .v.green { color: #4fe0a0; }
+  .v.neon  { color: #6fd6ff; }
+  .v.amber { color: #ffce7a; }
+  .v.gold  { color: #ffdd8f; }
+
+  /* ticker strip */
+  .tickers {
+    display: flex; gap: 0; overflow: hidden; position: relative;
+    border-top: 1px solid rgba(255,255,255,0.06); background: #0c111c;
+    height: 30px; align-items: center;
+  }
+  .tick-track { display: flex; gap: 28px; white-space: nowrap; padding-left: 100%;
+    animation: marquee 30s linear infinite; }
+  .tickers:hover .tick-track { animation-play-state: paused; }
+  @keyframes marquee { from{transform:translateX(0);} to{transform:translateX(-100%);} }
+  .tick { font-size: 11.5px; display: inline-flex; gap: 7px; align-items: baseline; }
+  .tick .t { color: #93a2be; }
+  .tick .p { color: #e9eef7; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .tick .d { font-weight: 700; }
+  .tick .d.up { color: #4fe0a0; }
+  .tick .d.dn { color: #ff7d92; }
+
+  /* ============ 실시간 브리핑 (consolidated speaker feed) ============ */
+  /* now a slim vertical column on the LEFT of the mid-row, mirroring the
+     held-price panel on the right — light/warm note-board tone with dark
+     text (instead of the dark screen tone used by the wall board/held panel) */
+  .briefing-panel {
+    flex: 0 0 250px; width: 250px; min-height: 0;
+    border-radius: 16px;
+    background: linear-gradient(180deg, var(--panel), var(--panel2));
+    border: 1px solid var(--line2);
+    box-shadow: 0 1px 0 rgba(255,255,255,0.6), 0 18px 40px rgba(80,60,30,0.14);
+    color: var(--ink); display: flex; flex-direction: column; overflow: hidden;
+  }
+  .briefing-head {
+    display: flex; align-items: center; gap: 9px;
+    padding: 12px 14px 10px; border-bottom: 1px solid var(--line);
+  }
+  .briefing-head .btitle {
+    font-size: 11.5px; letter-spacing: 0.06em; color: var(--ink2); font-weight: 700;
+  }
+  .briefing-head .bf-dot {
+    width: 6px; height: 6px; border-radius: 50%; background: #d1495b;
+    box-shadow: 0 0 8px rgba(209,73,91,0.55); animation: pulse 1.15s infinite;
+  }
+  .briefing-head .bf-hint { margin-left: auto; font-size: 9.5px; color: var(--muted); letter-spacing: 0.04em; }
+  .briefing-body {
+    padding: 8px 12px 10px; display: flex; flex-direction: column; gap: 7px;
+    flex: 1; min-height: 0; overflow-y: auto;
+  }
+  .bf-row {
+    display: flex; flex-direction: column; gap: 3px; font-size: 11px;
+    line-height: 1.4; transition: opacity .3s;
+    padding-bottom: 7px; border-bottom: 1px dashed var(--line);
+  }
+  .bf-row:last-child { border-bottom: none; padding-bottom: 0; }
+  .bf-tag {
+    align-self: flex-start; font-size: 9px; font-weight: 700; padding: 1px 8px;
+    border-radius: 9px; border: 1px solid currentColor; white-space: nowrap;
+  }
+  .bf-text {
+    color: var(--ink); white-space: normal; word-break: keep-all; overflow-wrap: anywhere;
+  }
+  .briefing-empty { color: var(--muted); font-size: 11px; display: flex; align-items: center; justify-content: center; height: 100%; text-align: center; padding: 0 10px; }
+
+  /* ============ MID ROW: 브리핑(좌) · 사무실 플로어(중앙) · 보유종목 시세(우) ============ */
+  .mid-row {
+    flex: 1; min-height: 0; margin: 6px 16px 0;
+    display: flex; gap: 12px; align-items: stretch;
+  }
+
+  /* scale-to-fit: floor-wrap is the flexible viewport slot; .floor is a
+     fixed-design-size canvas that gets transform:scale()'d (+ positioned) by
+     JS to exactly fill floor-wrap with no scrollbars on either axis. */
+  .floor-wrap { flex: 1; min-width: 0; min-height: 0; margin: 0; position: relative; overflow: hidden; }
+  .floor {
+    position: absolute; top: 0; left: 0;
+    /* shrink-wrap to the actual content so JS can recalibrate DESIGN_W/H
+       from the real bounding box (minimal letterbox / empty tan) */
+    width: max-content; height: max-content;
+    transform-origin: 0 0;
+    padding: 2px;
+  }
+
+  /* the wooden office floor */
+  .floor-inner {
+    position: relative; display: flex; align-items: stretch; gap: 14px;
+    padding: 14px 16px 14px;
+    border-radius: 16px;
+    border: 1px solid var(--line2);
+    background:
+      /* soft daylight wash from top-left */
+      radial-gradient(900px 500px at 8% -5%, rgba(255,250,235,0.65), transparent 60%),
+      /* wood planks */
+      repeating-linear-gradient(90deg,
+        var(--floor1) 0 118px,
+        var(--floor2) 118px 120px),
+      linear-gradient(180deg, #e9d0a8, #dcbd8d);
+    box-shadow: inset 0 2px 0 rgba(255,255,255,0.5), inset 0 -30px 60px rgba(120,80,30,0.14);
+  }
+  /* subtle plank seams */
+  .floor-inner::before {
+    content: ""; position: absolute; inset: 0; border-radius: 16px; pointer-events: none;
+    background: repeating-linear-gradient(0deg, transparent 0 78px, rgba(120,80,30,0.05) 78px 80px);
+  }
+
+  /* a vertical zone column — all three zones align to the TOP so the
+     zone-head labels sit on one shared horizontal line */
+  .zone {
+    position: relative; display: flex; flex-direction: column; gap: 12px;
+    justify-content: flex-start;
+  }
+  /* center zone only contains the single trader desk — size it to its own
+     content (don't stretch to the tallest sibling zone) and center it
+     vertically against the analysis/decision columns so the flow still
+     reads naturally without a tall empty box */
+  .zone.center { justify-content: flex-start; align-self: center; }
+  .zone.decision { justify-content: flex-start; gap: 10px; }
+  /* balance the pipeline visually: the risk/fund-manager/telegram stack
+     (decision) gets a little top margin so it doesn't feel stranded right
+     under the header while analysis (two stacked teams) fills more space */
+  .zone.decision .team:first-child { margin-top: 6px; }
+  /* 존(팀 구역)을 배경·테두리로 뚜렷하게 구분 */
+  .zone.analysis, .zone.center, .zone.decision {
+    padding: 8px 11px 12px; border-radius: 16px; border: 1.5px solid transparent;
+  }
+  .zone.analysis { background: rgba(63,118,201,0.055); border-color: rgba(63,118,201,0.30); }
+  .zone.center   { background: rgba(74,91,208,0.055);  border-color: rgba(74,91,208,0.30); }
+  .zone.decision { background: rgba(224,122,58,0.055); border-color: rgba(224,122,58,0.32); }
+  .zone-head {
+    font-size: 15px; letter-spacing: 0.15em; font-weight: 800; text-transform: uppercase;
+    color: var(--ink2); text-align: center; margin: -2px auto 7px; align-self: center;
+    padding: 5px 19px; border-radius: 22px; border: 1.5px solid var(--line2);
+    background: rgba(255,255,255,0.72);
+  }
+  .zone.analysis .zone-head { color: #2f5aa8; border-color: rgba(63,118,201,0.5); }
+  .zone.decision .zone-head { color: #b0483f; border-color: rgba(224,122,58,0.55); }
+  .zone.center   .zone-head { color: #3f45b0; border-color: rgba(74,91,208,0.5); }
+
+  /* flow arrow between zones */
+  .flow {
+    align-self: center; display: flex; align-items: center; color: var(--line2);
+    font-size: 30px; font-weight: 700; user-select: none;
+  }
+  .flow .arw {
+    color: #b79c6f; text-shadow: 0 1px 0 rgba(255,255,255,0.5);
+    animation: drift 1.8s ease-in-out infinite;
+  }
+  @keyframes drift { 0%,100%{transform:translateX(0);opacity:.55;} 50%{transform:translateX(4px);opacity:1;} }
+
+  /* ---- team cubicle (partition) ---- */
+  .team {
+    display: flex; flex-direction: column; align-items: center; gap: 3px;
+    padding: 9px 14px 8px; border-radius: 14px 14px 10px 10px; position: relative;
+    background: linear-gradient(180deg, rgba(255,255,255,0.55), rgba(255,255,255,0.22));
+    border: 1px solid var(--line);
+    /* frosted cubicle divider: soft fabric panel behind */
+    box-shadow:
+      inset 0 1px 0 rgba(255,255,255,0.8),
+      0 6px 16px rgba(120,90,45,0.14);
+    transition: box-shadow .3s, border-color .3s, background .3s;
+  }
+  /* fabric texture on the partition */
+  .team::before {
+    content: ""; position: absolute; inset: 0; border-radius: 14px 14px 10px 10px; pointer-events: none;
+    background: repeating-linear-gradient(135deg, rgba(150,120,80,0.04) 0 5px, transparent 5px 10px);
+    opacity: .7;
+  }
+  .team.lit { border-color: var(--tc, var(--blue)); background: linear-gradient(180deg, var(--tcbg, rgba(63,118,201,0.10)), rgba(255,255,255,0.35)); box-shadow: inset 0 1px 0 rgba(255,255,255,0.85), 0 8px 22px rgba(120,90,45,0.2); }
+
+  .team-label {
+    font-size: 13.5px; letter-spacing: 0.05em; color: var(--ink2); font-weight: 700;
+    margin-bottom: 6px; white-space: nowrap;
+    display: inline-flex; align-items: center; gap: 7px;
+    padding: 3px 13px; border-radius: 20px; background: rgba(255,255,255,0.6);
+    border: 1px solid var(--line);
+  }
+  .team.lit .team-label { color: var(--tc, var(--blue)); border-color: var(--tc, var(--blue)); }
+  .desks { display: flex; gap: 16px; align-items: flex-start; justify-content: center; }
+  /* team hierarchy: 팀장(leader) row on top, member row below — when a team
+     has both, add a little extra breathing room between the two rows */
+  .desks + .desks { margin-top: 6px; }
+
+  /* ---- a desk unit ---- */
+  .desk {
+    width: 126px; display: flex; flex-direction: column; align-items: center;
+    position: relative; padding-top: 56px;
+  }
+  .desk.mgr { width: 130px; }
+
+  /* speech bubble — one active bubble per team, clamped, wraps, never clipped */
+  .bubble {
+    position: absolute; bottom: 100%; left: 50%; transform: translate(-50%, 8px);
+    width: max-content; min-width: 92px; max-width: 300px; margin-bottom: 8px;
+    background: var(--panel); border: 1px solid var(--line2);
+    border-radius: 14px; padding: 11px 14px;
+    font-size: 15px; line-height: 1.5; color: var(--ink);
+    box-shadow: 0 10px 26px rgba(90,65,30,0.22);
+    opacity: 0; pointer-events: none; transition: opacity .25s, transform .25s;
+    z-index: 30; text-align: left; word-break: keep-all; overflow-wrap: anywhere;
+    white-space: normal;
+  }
+  .desk .bubble.show { opacity: 1; transform: translate(-50%, 0); }
+  .bubble::after {
+    content: ""; position: absolute; top: 100%; left: 50%; transform: translateX(-50%);
+    border: 7px solid transparent; border-top-color: var(--panel);
+  }
+  .bubble::before {
+    content: ""; position: absolute; top: 100%; left: 50%; transform: translateX(-50%) translateY(1px);
+    border: 8px solid transparent; border-top-color: var(--line2);
+  }
+  /* opens leftward when the desk sits near the right edge of the floor,
+     so the bubble never clips outside the zone/screen */
+  .bubble.flip { left: auto; right: 0; transform: translate(0, 8px); }
+  .desk .bubble.flip.show { transform: translate(0, 0); }
+  .bubble.flip::after { left: auto; right: 18px; transform: translateX(0); }
+  .bubble.flip::before { left: auto; right: 18px; transform: translateX(1px); }
+  /* opens rightward when the desk sits near the left edge of the floor */
+  .bubble.flipL { left: 0; right: auto; transform: translate(0, 8px); }
+  .desk .bubble.flipL.show { transform: translate(0, 0); }
+  .bubble.flipL::after { left: 18px; right: auto; transform: translateX(0); }
+  .bubble.flipL::before { left: 18px; right: auto; transform: translateX(1px); }
+  .bubble .caret { display: inline-block; width: 6px; color: var(--blue); animation: blink .8s steps(1) infinite; }
+  @keyframes blink { 50% { opacity: 0; } }
+
+  /* flat-illustration person */
+  .char { position: relative; width: 74px; height: 66px; display: flex; align-items: flex-end; justify-content: center; z-index: 4; }
+  .sprite { width: 70px; height: auto; filter: drop-shadow(0 3px 3px rgba(90,65,30,0.25)); }
+  .desk.active .sprite { animation: bob 0.7s ease-in-out infinite alternate; }
+  @keyframes bob { from { transform: translateY(0); } to { transform: translateY(-3px); } }
+  .arm { transform-box: fill-box; transform-origin: top center; }
+  .desk.active .arm-l { animation: type 0.24s ease-in-out infinite alternate; }
+  .desk.active .arm-r { animation: type 0.24s ease-in-out infinite alternate-reverse; }
+  @keyframes type { from { transform: translateY(0) rotate(0deg); } to { transform: translateY(1.6px) rotate(2deg); } }
+
+  /* the MacBook on the desk */
+  .macwrap { position: relative; margin-top: -10px; z-index: 3; }
+  .mac { width: 96px; height: auto; display: block; filter: drop-shadow(0 5px 6px rgba(90,65,30,0.3)); }
+  .mac .mac-screen { transition: fill .3s; }
+  .mac .mac-logo { transition: opacity .3s, filter .3s; opacity: .45; }
+  .mac .mac-lines { opacity: 0; transition: opacity .3s; }
+  .desk.active .mac .mac-screen { fill: #0f3a5c; }
+  .desk.active .mac .mac-logo { opacity: 1; filter: drop-shadow(0 0 3px rgba(150,210,255,0.9)); }
+  .desk.active .mac .mac-lines { opacity: .8; animation: scan 1.1s linear infinite; }
+  @keyframes scan { 0%{transform:translateY(0);} 100%{transform:translateY(2px);} }
+  .desk.err .mac .mac-screen { fill: #5a1220; animation: errflash .3s 3; }
+  @keyframes errflash { 50% { fill: #8a1a2c; } }
+
+  /* nameplate */
+  .plate {
+    margin-top: 8px; font-size: 14px; letter-spacing: 0.01em;
+    color: var(--ink2); text-align: center; white-space: nowrap;
+    padding: 4px 10px; border-radius: 12px; border: 1px solid transparent;
+    display: flex; flex-direction: column; align-items: center; gap: 4px; font-weight: 600;
+  }
+  .desk.active .plate { color: var(--ink); border-color: var(--line2); background: rgba(255,255,255,0.7); }
+  .desk.mgr .plate { color: var(--gold); font-weight: 700; }
+  .desk.mgr.active .plate { border-color: rgba(201,154,58,0.6); background: rgba(201,154,58,0.12); }
+
+  /* result chip */
+  .chip {
+    font-size: 12.5px; font-weight: 700; letter-spacing: 0.02em;
+    padding: 3px 10px; border-radius: 11px; opacity: 0;
+    transform: translateY(3px); transition: opacity .3s, transform .3s;
+    border: 1px solid currentColor; white-space: nowrap; background: var(--panel);
+  }
+  .chip.show { opacity: 1; transform: translateY(0); }
+  .chip.pos { color: var(--green); }
+  .chip.neg { color: var(--red); }
+  .chip.neu { color: var(--amber); }
+
+  /* telegram approval terminal */
+  .desk.terminal { width: 158px; padding-top: 30px; }
+  .term-screen {
+    width: 120px; height: 116px; border-radius: 16px; margin-top: 4px;
+    background: linear-gradient(180deg, #1a2233, #0f1626);
+    border: 1px solid var(--line2); position: relative; overflow: hidden;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 6px; box-shadow: 0 8px 20px rgba(90,65,30,0.28);
+  }
+  .term-screen .ic { font-size: 38px; filter: grayscale(0.4); }
+  .term-msg { font-size: 12px; color: #93a2be; text-align: center; padding: 0 6px; line-height: 1.35; white-space: pre-line; }
+  .desk.terminal.active .term-screen {
+    border-color: var(--teal);
+    box-shadow: 0 0 20px rgba(47,158,138,0.45);
+    background: linear-gradient(180deg, #0e3730, #0b241f);
+  }
+  .desk.terminal.active .term-screen .ic { filter: none; animation: bob 0.7s ease-in-out infinite alternate; }
+  .desk.terminal.active .term-msg { color: #7fe6cf; }
+
+  /* flying data packet (a paper document) */
+  .packet-layer { position: absolute; inset: 0; pointer-events: none; z-index: 50; }
+  .packet {
+    position: absolute; top: 0; left: 0; width: 30px; height: 22px;
+    transform: translate(-999px, -999px);
+    transition: transform 0.82s cubic-bezier(.5,-0.15,.35,1.2);
+    will-change: transform;
+  }
+  .packet .doc {
+    width: 30px; height: 22px; border-radius: 3px; position: relative;
+    background: linear-gradient(180deg, #ffffff, #eef3ff);
+    box-shadow: 0 3px 10px rgba(60,90,160,0.5), 0 0 0 1px rgba(120,150,220,0.5);
+    border: 1px solid #dfe8ff;
+  }
+  .packet .doc::before {
+    content: ""; position: absolute; top: 4px; left: 4px; right: 4px; height: 2px;
+    background: #7d9fd6; box-shadow: 0 4px 0 #a9c0e8, 0 8px 0 #c7d6ef;
+  }
+  .packet .trail {
+    position: absolute; top: 50%; left: 50%; width: 40px; height: 3px;
+    transform: translate(-100%, -50%);
+    background: linear-gradient(90deg, transparent, rgba(120,160,230,0.55));
+    filter: blur(1px);
+  }
+
+  /* ============ HELD-PRICE WALL BOARD ============ */
+  .held-panel {
+    flex: 0 0 250px; width: 250px;
+    border-radius: 16px;
+    background: linear-gradient(180deg, var(--screen), var(--screen2));
+    box-shadow: 0 1px 0 rgba(255,255,255,0.6), 0 18px 40px rgba(80,60,30,0.24);
+    border: 1px solid rgba(0,0,0,0.25);
+    display: flex; flex-direction: column; overflow: hidden; color: #e9eef7;
+  }
+  .held-head {
+    padding: 12px 14px 10px; border-bottom: 1px solid rgba(255,255,255,0.08);
+    display: flex; flex-direction: column; gap: 5px;
+  }
+  .held-head .htitle {
+    font-size: 11.5px; letter-spacing: 0.06em; color: #b7c2d8; font-weight: 700;
+    display: flex; align-items: center; gap: 7px;
+  }
+  .held-head .htitle .lbl { color: #6fd6ff; }
+  .badge {
+    font-size: 9px; letter-spacing: 0.04em; padding: 2px 7px; border-radius: 9px;
+    border: 1px solid currentColor; white-space: nowrap;
+  }
+  .badge.demo { color: #ffce7a; }
+  .badge.closed { color: #8493b0; }
+  .held-sub { font-size: 9.5px; color: #8493b0; display: flex; justify-content: space-between; gap: 6px; }
+  .held-body { position: relative; flex: 1; min-height: 200px; padding: 8px 10px 10px; overflow: hidden; }
+  .held-page {
+    position: absolute; inset: 8px 10px 10px; display: flex; flex-direction: column; gap: 6px;
+    opacity: 0; transform: translateX(10px);
+    transition: opacity .45s ease, transform .45s ease; pointer-events: none;
+  }
+  .held-page.show { opacity: 1; transform: translateX(0); pointer-events: auto; }
+  .held-row {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    padding: 9px 10px; border-radius: 10px; border: 1px solid rgba(255,255,255,0.07);
+    background: rgba(255,255,255,0.035); font-size: 11.5px;
+  }
+  .held-row .hnwrap { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+  .held-row .hn { color: #e9eef7; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 96px; }
+  .held-row .hc { color: #7484a0; font-size: 9px; font-variant-numeric: tabular-nums; }
+  .held-row .hp { font-variant-numeric: tabular-nums; color: #e9eef7; font-weight: 700; text-align: right; }
+  .held-row .hd { font-weight: 700; text-align: right; min-width: 56px; font-variant-numeric: tabular-nums; }
+  .held-row .hd.up { color: #4fe0a0; }
+  .held-row .hd.dn { color: #ff7d92; }
+  .held-row .hd.na { color: #8493b0; font-weight: 600; }
+  .held-empty { height: 100%; display: flex; align-items: center; justify-content: center; color: #8493b0; font-size: 11.5px; text-align: center; padding: 12px; }
+  .held-dots { display: flex; justify-content: center; gap: 6px; padding: 0 0 10px; }
+  .held-dots .dot2 { width: 6px; height: 6px; border-radius: 50%; background: rgba(255,255,255,0.18); transition: background .3s, box-shadow .3s; }
+  .held-dots .dot2.on { background: #6fd6ff; box-shadow: 0 0 6px rgba(111,214,255,0.8); }
+
+  /* ============ REPLAY BAR ============ */
+  .bar {
+    display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+    margin: 8px 16px 14px; padding: 11px 16px;
+    border: 1px solid var(--line); border-radius: 14px;
+    background: linear-gradient(180deg, var(--panel), var(--panel2));
+    box-shadow: 0 6px 16px rgba(120,90,45,0.12);
+  }
+  .bar .grp { display: flex; align-items: center; gap: 8px; }
+  .bar label { font-size: 10.5px; color: var(--muted); letter-spacing: 0.08em; font-weight: 700; }
+  select, button {
+    font-family: inherit; font-size: 12px; padding: 8px 13px;
+    border: 1px solid var(--line2); border-radius: 10px;
+    background: #fff; color: var(--ink);
+  }
+  button { cursor: pointer; font-weight: 700; letter-spacing: 0.02em; }
+  #replayBtn {
+    background: linear-gradient(180deg, #4a7fd6, #3866bd);
+    border-color: #3866bd; color: #fff;
+    box-shadow: 0 3px 8px rgba(56,102,189,0.35);
+  }
+  #replayBtn:hover { box-shadow: 0 4px 14px rgba(56,102,189,0.5); }
+  button:disabled { opacity: 0.45; cursor: not-allowed; box-shadow: none; }
+  .toggle {
+    display: inline-flex; align-items: center; gap: 8px; cursor: pointer;
+    font-size: 11px; color: var(--muted); letter-spacing: 0.03em; font-weight: 700;
+    padding: 7px 12px; border: 1px solid var(--line2); border-radius: 22px; background: #fff;
+  }
+  .toggle .sw { width: 32px; height: 17px; border-radius: 10px; background: #d9cdb8; position: relative; transition: background .2s; }
+  .toggle .sw::after { content:""; position:absolute; top:2px; left:2px; width:13px; height:13px; border-radius:50%; background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,0.25); transition: transform .2s, background .2s; }
+  .toggle.on { color: var(--red); border-color: rgba(209,73,91,0.5); }
+  .toggle.on .sw { background: rgba(209,73,91,0.4); }
+  .toggle.on .sw::after { transform: translateX(15px); background: #d1495b; }
+  .bar .status { margin-left: auto; font-size: 10.5px; color: var(--muted); letter-spacing: 0.03em; font-weight: 600; }
+  .bar .status.play { color: var(--blue); }
+
+  @media (max-width: 900px) {
+    .mid-row { flex-direction: column; }
+    .briefing-panel { flex: 0 0 220px; width: 100%; }
+    .floor-wrap { flex: 1 1 auto; width: 100%; min-height: 260px; }
+    .held-panel { flex: 0 0 auto; width: 100%; }
+    .stats { grid-template-columns: repeat(2, 1fr); }
+    .stage-now { margin-left: 0; }
+  }
+</style>
+</head>
+<body>
+
+<!-- ============ WALL-MOUNTED STATUS DISPLAY ============ -->
+<div class="board">
+  <div class="board-top">
+    <span class="live"><span class="dot"></span>LIVE</span>
+    <span class="board-title">트레이딩 플로어 · 에이전트 파이프라인</span>
+    <div class="stage-now">
+      <span class="lbl">현재 단계</span>
+      <span class="stage-name" id="stageName">대기</span>
+      <span class="runid" id="runId">—</span>
+      <span class="clock" id="clock">--:--:--</span>
+    </div>
+  </div>
+
+  <div class="stats">
+    <div class="stat">
+      <div class="k">계좌 평가액</div>
+      <div class="v green" id="statEval" data-val="0">0</div>
+      <div class="s" id="statCash">현금 —</div>
+    </div>
+    <div class="stat">
+      <div class="k">현금 가용</div>
+      <div class="v neon" id="statCashV" data-val="0">0</div>
+      <div class="s">주문 가능 잔고</div>
+    </div>
+    <div class="stat">
+      <div class="k">오늘 결정</div>
+      <div class="v amber" id="statDec" data-val="0">0</div>
+      <div class="s">펀드매니저 승인 건수</div>
+    </div>
+    <div class="stat">
+      <div class="k">LLM 호출</div>
+      <div class="v gold" id="statLlm" data-val="0">0</div>
+      <div class="s">일일 상한 200회</div>
+    </div>
+  </div>
+
+  <div class="tickers">
+    <div class="tick-track" id="tickTrack"><span class="tick"><span class="t">데이터 대기중</span></span></div>
+  </div>
+</div>
+
+<!-- ============ 실시간 브리핑(좌) · 사무실 플로어(중앙) · 보유종목 시세(우) ============ -->
+<div class="mid-row">
+  <!-- ============ 실시간 브리핑 (모든 팀 발언 통합 피드) — LEFT COLUMN ============ -->
+  <div class="briefing-panel">
+    <div class="briefing-head">
+      <span class="btitle">🗞 실시간 브리핑</span>
+      <span class="bf-dot"></span>
+      <span class="bf-hint">최근 12건</span>
+    </div>
+    <div class="briefing-body" id="briefingBody">
+      <div class="briefing-empty" id="briefingEmpty">발언 대기 중...</div>
+    </div>
+  </div>
+
+  <!-- ============ 사무실 플로어 — CENTER COLUMN ============ -->
+  <div class="floor-wrap">
+    <div class="floor">
+      <div class="floor-inner" id="floor">
+        <div class="packet-layer" id="packetLayer"></div>
+        <!-- zones + teams injected here -->
+      </div>
+    </div>
+  </div>
+
+  <div class="held-panel" id="heldPanel">
+    <div class="held-head">
+      <div class="htitle">
+        <span class="lbl">◆ 보유종목 시세</span>
+        <span class="badge demo" id="heldDemoBadge" style="display:none;">샘플</span>
+        <span class="badge closed" id="heldMarketBadge" style="display:none;">장마감/지연</span>
+      </div>
+      <div class="held-sub">
+        <span id="heldCount">0종목</span>
+        <span id="heldUpdated">—</span>
+      </div>
+    </div>
+    <div class="held-body" id="heldBody">
+      <div class="held-empty" id="heldEmpty">보유 종목 없음</div>
+    </div>
+    <div class="held-dots" id="heldDots"></div>
+  </div>
+</div>
+
+<!-- ============ REPLAY BAR ============ -->
+<div class="bar">
+  <div class="grp">
+    <label>RUN</label>
+    <select id="runSelect"><option value="">run 선택...</option></select>
+    <button id="replayBtn">▶ 재생</button>
+  </div>
+  <div class="toggle on" id="liveToggle" title="라이브 폴링 켜기/끄기">
+    <span class="sw"></span><span id="liveLbl">LIVE 폴링 ON</span>
+  </div>
+  <span class="status" id="status">라이브 폴링 중 · 1초 간격</span>
+</div>
+
+<script>
+"use strict";
+
+/* ---------- 종목코드 → 한글명 매핑 (워치리스트 기본) ---------- */
+var STOCK_NAMES = {
+  "005930": "삼성전자", "000660": "SK하이닉스", "012450": "한화에어로스페이스",
+  "373220": "LG에너지솔루션", "207940": "삼성바이오로직스", "005380": "현대차",
+  "000270": "기아", "068270": "셀트리온", "005490": "POSCO홀딩스", "035420": "NAVER",
+  "006400": "삼성SDI", "051910": "LG화학", "028260": "삼성물산", "105560": "KB금융",
+  "055550": "신한지주", "035720": "카카오", "012330": "현대모비스", "015760": "한국전력",
+  "032830": "삼성생명", "086790": "하나금융지주", "000810": "삼성화재", "010130": "고려아연",
+  "011200": "HMM", "034020": "두산에너빌리티", "096770": "SK이노베이션", "316140": "우리금융지주",
+  "018260": "삼성에스디에스", "009540": "HD한국조선해양", "259960": "크래프톤", "003670": "포스코퓨처엠"
+};
+/* 코드 옆에 한글명을 붙여 표시. payload에 name이 있으면 우선 사용 */
+function stockLabel(code, name) {
+  code = String(code == null ? "" : code).trim();
+  var nm = name && String(name).trim();
+  if (nm === code) nm = "";                       // 이름이 코드와 같으면 무시(모의투자 잔고 대응)
+  if (!nm && STOCK_NAMES[code]) nm = STOCK_NAMES[code];
+  if (code && nm) return code + " " + nm;
+  return nm || code;
+}
+
+/* ---------- flat-illustration seated person ---------- */
+function sprite(hair, shirt) {
+  var skin = "#f3cba4";
+  var skinSh = "#e7b98c";
+  return '<svg class="sprite" viewBox="0 0 56 52" aria-hidden="true">'
+    // chair back
+    + '<rect x="14" y="26" width="28" height="24" rx="7" fill="rgba(90,65,30,0.16)"/>'
+    // shoulders / torso (shirt)
+    + '<path d="M12 52 Q12 34 28 34 Q44 34 44 52 Z" fill="'+shirt+'"/>'
+    + '<path d="M28 34 Q34 34 40 40 L40 52 L36 52 Q34 42 28 40 Z" fill="rgba(0,0,0,0.08)"/>'
+    // collar
+    + '<path d="M24 35 L28 41 L32 35 Z" fill="rgba(255,255,255,0.85)"/>'
+    // left arm (types)
+    + '<rect class="arm arm-l" x="9" y="37" width="8" height="15" rx="4" fill="'+shirt+'"/>'
+    + '<circle cx="13" cy="50" r="3.4" fill="'+skin+'"/>'
+    // right arm (types)
+    + '<rect class="arm arm-r" x="39" y="37" width="8" height="15" rx="4" fill="'+shirt+'"/>'
+    + '<circle cx="43" cy="50" r="3.4" fill="'+skin+'"/>'
+    // neck
+    + '<rect x="24.5" y="26" width="7" height="7" rx="3" fill="'+skinSh+'"/>'
+    // head
+    + '<circle cx="28" cy="18" r="11" fill="'+skin+'"/>'
+    // hair cap
+    + '<path d="M17 18 Q17 5 28 5 Q39 5 39 18 Q39 12 33 11 Q30 15 23 12 Q18 13 17 18 Z" fill="'+hair+'"/>'
+    // eyes + smile
+    + '<circle cx="23.5" cy="18" r="1.5" fill="#3a2c22"/>'
+    + '<circle cx="32.5" cy="18" r="1.5" fill="#3a2c22"/>'
+    + '<path d="M25 22.5 Q28 25 31 22.5" stroke="#c98b63" stroke-width="1.3" fill="none" stroke-linecap="round"/>'
+    + '</svg>';
+}
+
+/* ---------- MacBook (recognizable clamshell) ---------- */
+function macbook() {
+  return '<svg class="mac" viewBox="0 0 74 50" aria-hidden="true">'
+    // lid / bezel (silver)
+    + '<rect x="11" y="2" width="52" height="34" rx="4" fill="#cfd3d9"/>'
+    + '<rect x="11" y="2" width="52" height="34" rx="4" fill="none" stroke="#b6bac1" stroke-width="1"/>'
+    // screen
+    + '<rect class="mac-screen" x="14.5" y="5.5" width="45" height="27" rx="2" fill="#12161f"/>'
+    // active screen scan-lines
+    + '<g class="mac-lines">'
+    +   '<rect x="18" y="10" width="26" height="2" rx="1" fill="#7fd6ff"/>'
+    +   '<rect x="18" y="15" width="34" height="2" rx="1" fill="#4fb0e0"/>'
+    +   '<rect x="18" y="20" width="20" height="2" rx="1" fill="#7fd6ff"/>'
+    +   '<rect x="18" y="25" width="30" height="2" rx="1" fill="#4fb0e0"/>'
+    + '</g>'
+    // glowing apple-ish logo on lid (subtle)
+    + '<g class="mac-logo">'
+    +   '<circle cx="37" cy="19" r="3.1" fill="#e8ecf2"/>'
+    +   '<rect x="37" y="14.6" width="1.6" height="2.2" rx="0.8" fill="#e8ecf2" transform="rotate(28 37 15.7)"/>'
+    + '</g>'
+    // base / keyboard deck (thin, perspective)
+    + '<path d="M5 36 L69 36 L74 46 L0 46 Z" fill="#d6dade"/>'
+    + '<path d="M5 36 L69 36 L69.6 38 L4.4 38 Z" fill="#bfc4ca"/>'
+    // trackpad notch
+    + '<rect x="30" y="39.5" width="14" height="3" rx="1.5" fill="#c2c7cd"/>'
+    + '</svg>';
+}
+
+/* ---------- desk registry (single source of truth) ---------- */
+var TEAMS = [
+  { label: "🔎 애널리스트팀", stage: "analysts", desks: [
+      { id: "analyst-fundamental", name: "펀더멘털", hair: "#3f6fd6", shirt: "#2b5cc4" },
+      { id: "analyst-sentiment",   name: "센티먼트", hair: "#7a4bd0", shirt: "#6a3fc0" },
+      { id: "analyst-news",        name: "뉴스",     hair: "#b8862b", shirt: "#c47a1a" },
+      { id: "analyst-technical",   name: "테크니컬", hair: "#2b8f6a", shirt: "#1f8f5f" },
+      { id: "analyst-mgr", name: "팀장", mgr: true, hair: "#6b5a34", shirt: "#b98a2a" }
+  ]},
+  { label: "💬 리서치팀", stage: "research", desks: [
+      { id: "bull", name: "Bull 🐂", hair: "#2b8f6a", shirt: "#1f9f5f" },
+      { id: "bear", name: "Bear 🐻", hair: "#7a3a2a", shirt: "#c04a4a" },
+      { id: "research-mgr", name: "리서치 팀장", mgr: true, hair: "#6b5a34", shirt: "#b98a2a" }
+  ]},
+  { label: "📊 트레이더", stage: "trader", desks: [
+      { id: "trader", name: "트레이더", hair: "#333a52", shirt: "#3a70d0" }
+  ]},
+  { label: "🛡️ 리스크팀", stage: "risk", desks: [
+      { id: "risky",   name: "공격형", hair: "#7a3a2a", shirt: "#e05a3a" },
+      { id: "neutral", name: "중립형", hair: "#5a5a5a", shirt: "#c9a23a" },
+      { id: "safe",    name: "보수형", hair: "#2b4f8f", shirt: "#2f6fb0" },
+      { id: "risk-mgr", name: "리스크 팀장", mgr: true, hair: "#6b5a34", shirt: "#b98a2a" }
+  ]},
+  { label: "🏦 펀드매니저", stage: "fund_manager", desks: [
+      { id: "fund-mgr", name: "펀드매니저", mgr: true, hair: "#3a3a4a", shirt: "#5a3ac0" }
+  ]},
+  { label: "📱 텔레그램 승인", stage: "approval", desks: [
+      { id: "approval", name: "텔레그램", terminal: true }
+  ]}
+];
+
+/* team accent colors for the "lit" partition */
+var TEAM_ACCENT = {
+  analysts:     { c: "var(--blue)",   bg: "rgba(63,118,201,0.10)" },
+  research:     { c: "var(--green)",  bg: "rgba(47,158,106,0.10)" },
+  trader:       { c: "var(--indigo)", bg: "rgba(74,91,208,0.10)" },
+  risk:         { c: "var(--orange)", bg: "rgba(224,122,58,0.10)" },
+  fund_manager: { c: "var(--purple)", bg: "rgba(138,99,200,0.10)" },
+  approval:     { c: "var(--teal)",   bg: "rgba(47,158,138,0.10)" }
+};
+
+/* which vertical zone a team goes into */
+var ZONES = [
+  { key: "analysis", label: "분석 · ANALYSIS", stages: ["analysts", "research"] },
+  { key: "center",   label: "실행 · EXECUTION", stages: ["trader"] },
+  { key: "decision", label: "결정 · DECISION", stages: ["risk", "fund_manager", "approval"] }
+];
+
+/* stage -> desk ids to light up */
+var STAGE_DESKS = {
+  analysts: ["analyst-fundamental","analyst-sentiment","analyst-news","analyst-technical","analyst-mgr"],
+  research: ["bull","bear","research-mgr"],
+  trader:   ["trader"],
+  risk:     ["risky","neutral","safe","risk-mgr"],
+  fund_manager: ["fund-mgr"]
+};
+/* stage -> single anchor desk used as packet endpoint */
+var STAGE_ANCHOR = {
+  analysts: "analyst-mgr", research: "research-mgr", trader: "trader",
+  risk: "risk-mgr", fund_manager: "fund-mgr", approval: "approval"
+};
+var STAGE_ORDER = ["analysts","research","trader","risk","fund_manager"];
+var STAGE_LABEL = {
+  analysts: "애널리스트 분석", research: "리서치 토론", trader: "트레이더 판단",
+  risk: "리스크 심의", fund_manager: "펀드매니저 승인"
+};
+/* analyst decision stage -> desk */
+var ANALYST_DESK = {
+  analyst_fundamental: "analyst-fundamental",
+  analyst_sentiment:   "analyst-sentiment",
+  analyst_news:        "analyst-news",
+  analyst_technical:   "analyst-technical"
+};
+
+/* message speaker (+stage) -> desk id */
+function speakerToDesk(stage, speaker) {
+  if (speaker === "manager") {
+    if (stage === "analysts") return "analyst-mgr";
+    if (stage === "research") return "research-mgr";
+    if (stage === "risk") return "risk-mgr";
+    if (stage === "fund_manager") return "fund-mgr";
+    return "analyst-mgr";
+  }
+  if (["bull","bear","risky","neutral","safe","trader"].indexOf(speaker) !== -1) return speaker;
+  return null;
+}
+
+/* ---------- build the floor DOM (zone-based layout) ---------- */
+var deskEls = {};   // id -> record
+var teamEls = {};   // stage -> team root
+var DESK_TEAM = {}; // desk id -> owning team stage (for one-bubble-per-team)
+var floor = document.getElementById("floor");
+var packetLayer = document.getElementById("packetLayer");
+
+/* ---------- scale-to-fit: keep the whole floor on one screen, no scroll ---------- */
+var floorScaleEl = document.querySelector(".floor");
+var floorWrapEl = document.querySelector(".floor-wrap");
+var DESIGN_W = 1200, DESIGN_H = 760;
+var curScale = 1;
+function fitFloor() {
+  if (!floorWrapEl || !floorScaleEl) return;
+  var w = floorWrapEl.clientWidth, h = floorWrapEl.clientHeight;
+  if (!w || !h) return;
+  // letterbox scale-to-fit; the tight content bbox (DESIGN_W/H, recalibrated
+  // from real rendered content) lets this scale the office UP to fill the
+  // column across all window sizes, with only minimal unavoidable letterbox.
+  var s = Math.min(w / DESIGN_W, h / DESIGN_H);
+  s = Math.max(0.4, Math.min(2.4, s));
+  curScale = s;
+  // center in both axes so any residual letterbox is balanced (fuller look)
+  var left = Math.round((w - DESIGN_W * s) / 2);
+  var top = Math.max(0, Math.round((h - DESIGN_H * s) / 2));
+  floorScaleEl.style.left = left + "px";
+  floorScaleEl.style.top = top + "px";
+  floorScaleEl.style.transform = "scale(" + s + ")";
+}
+window.addEventListener("resize", fitFloor);
+window.addEventListener("load", fitFloor);
+
+(function buildFloor() {
+  // index teams by stage
+  var byStage = {};
+  TEAMS.forEach(function (t) { byStage[t.stage] = t; });
+
+  ZONES.forEach(function (zone, zi) {
+    var z = document.createElement("div");
+    z.className = "zone " + zone.key;
+    var zh = document.createElement("div");
+    zh.className = "zone-head"; zh.textContent = zone.label;
+    z.appendChild(zh);
+    zone.stages.forEach(function (stage) {
+      var team = byStage[stage];
+      if (team) z.appendChild(buildTeam(team));
+    });
+    floor.appendChild(z);
+
+    // flow arrow between zones (analysis -> center -> decision)
+    if (zi < ZONES.length - 1) {
+      var f = document.createElement("div");
+      f.className = "flow";
+      f.innerHTML = '<span class="arw">▸▸</span>';
+      floor.appendChild(f);
+    }
+  });
+
+  // recalibrate the design canvas to the ACTUAL rendered content bounding
+  // box (BOTH width and height) — the floor is shrink-wrapped (max-content)
+  // to the tight content, so this aspect ratio closely matches the content's
+  // real shape. That maximizes fitFloor()'s min()-scale (elements scale UP to
+  // fill the column) and minimizes empty tan / letterbox at every size.
+  floorScaleEl.style.width = "max-content";
+  floorScaleEl.style.height = "max-content";
+  var bbox = floorScaleEl.getBoundingClientRect();
+  DESIGN_W = Math.ceil(bbox.width);
+  DESIGN_H = Math.ceil(bbox.height);
+
+  fitFloor();
+})();
+
+function buildTeam(team) {
+  var t = document.createElement("div");
+  t.className = "team";
+  var ac = TEAM_ACCENT[team.stage];
+  if (ac) { t.style.setProperty("--tc", ac.c); t.style.setProperty("--tcbg", ac.bg); }
+  teamEls[team.stage] = t;
+  var lbl = document.createElement("div");
+  lbl.className = "team-label"; lbl.textContent = team.label;
+  t.appendChild(lbl);
+
+  // teams with a 팀장(leader) desk AND other members: leader centered on a
+  // top row, members in a row below (pure DOM position — ids/registry
+  // untouched, so flyPacket/speakerToDesk/ANALYST_DESK still resolve).
+  var leader = null, members = [];
+  team.desks.forEach(function (d) {
+    if (d.mgr && !leader) leader = d; else members.push(d);
+  });
+
+  if (leader && members.length) {
+    var leadRow = document.createElement("div"); leadRow.className = "desks";
+    DESK_TEAM[leader.id] = team.stage;
+    leadRow.appendChild(buildDesk(leader));
+    t.appendChild(leadRow);
+
+    var memberRow = document.createElement("div"); memberRow.className = "desks";
+    members.forEach(function (d) { DESK_TEAM[d.id] = team.stage; memberRow.appendChild(buildDesk(d)); });
+    t.appendChild(memberRow);
+  } else {
+    var row = document.createElement("div"); row.className = "desks";
+    team.desks.forEach(function (d) { DESK_TEAM[d.id] = team.stage; row.appendChild(buildDesk(d)); });
+    t.appendChild(row);
+  }
+  return t;
+}
+
+function buildDesk(d) {
+  var root = document.createElement("div");
+  root.className = "desk" + (d.mgr ? " mgr" : "") + (d.terminal ? " terminal" : "");
+  root.dataset.id = d.id;
+
+  var bubble = document.createElement("div");
+  bubble.className = "bubble";
+  var bubbleText = document.createElement("span");
+  bubble.appendChild(bubbleText);
+  root.appendChild(bubble);
+
+  var rec = { root: root, bubble: bubble, bubbleText: bubbleText };
+
+  if (d.terminal) {
+    var screen = document.createElement("div");
+    screen.className = "term-screen";
+    var ic = document.createElement("div"); ic.className = "ic"; ic.textContent = "📱";
+    var tmsg = document.createElement("div"); tmsg.className = "term-msg"; tmsg.textContent = "대기";
+    screen.appendChild(ic); screen.appendChild(tmsg);
+    root.appendChild(screen);
+    rec.termMsg = tmsg;
+  } else {
+    var charBox = document.createElement("div"); charBox.className = "char";
+    charBox.innerHTML = sprite(d.hair, d.shirt);
+    root.appendChild(charBox);
+    rec.char = charBox;
+    var macWrap = document.createElement("div"); macWrap.className = "macwrap";
+    macWrap.innerHTML = macbook();
+    root.appendChild(macWrap);
+    // keep rec.monitor pointing at the MacBook screen for active/error styling
+    rec.monitor = macWrap.querySelector(".mac-screen");
+  }
+
+  var plate = document.createElement("div"); plate.className = "plate";
+  var nm = document.createElement("span"); nm.textContent = d.name;
+  var chip = document.createElement("span"); chip.className = "chip";
+  plate.appendChild(nm); plate.appendChild(chip);
+  root.appendChild(plate);
+  rec.chip = chip;
+
+  deskEls[d.id] = rec;
+  return root;
+}
+
+/* ---------- helpers ---------- */
+function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+function fmtWon(n) {
+  if (n === undefined || n === null || isNaN(n)) return "—";
+  return Number(n).toLocaleString("ko-KR") + "원";
+}
+function clamp(x, a, b) { return Math.max(a, Math.min(b, x)); }
+
+/* count-up number (requestAnimationFrame) */
+function countUp(el, to, suffix) {
+  suffix = suffix || "";
+  var from = Number(el.dataset.val || 0);
+  if (from === to) { el.textContent = to.toLocaleString("ko-KR") + suffix; return; }
+  el.dataset.val = to;
+  var dur = 600, t0 = performance.now();
+  function step(now) {
+    var p = clamp((now - t0) / dur, 0, 1);
+    var e = 1 - Math.pow(1 - p, 3);
+    var v = Math.round(from + (to - from) * e);
+    el.textContent = v.toLocaleString("ko-KR") + suffix;
+    if (p < 1) requestAnimationFrame(step);
+  }
+  requestAnimationFrame(step);
+}
+
+/* typing effect into a desk bubble; returns a promise */
+var typingTokens = {};
+function typeInto(deskId, text, instant) {
+  var rec = deskEls[deskId];
+  if (!rec) return Promise.resolve();
+  text = String(text || "");
+  rec.bubble.classList.add("show");
+  var token = (typingTokens[deskId] = (typingTokens[deskId] || 0) + 1);
+  if (instant) { rec.bubbleText.innerHTML = escapeHtml(text); return Promise.resolve(); }
+  return new Promise(function (resolve) {
+    var i = 0;
+    var speed = clamp(Math.round(1200 / Math.max(text.length, 1)), 12, 34);
+    (function tick() {
+      if (typingTokens[deskId] !== token) { resolve(); return; }  // superseded
+      i++;
+      rec.bubbleText.innerHTML = escapeHtml(text.slice(0, i)) + '<span class="caret">█</span>';
+      if (i >= text.length) {
+        rec.bubbleText.innerHTML = escapeHtml(text);
+        resolve(); return;
+      }
+      setTimeout(tick, speed);
+    })();
+  });
+}
+function escapeHtml(s) {
+  return s.replace(/[&<>"]/g, function (c) {
+    return ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c];
+  });
+}
+
+function setDeskActive(id, on) {
+  var rec = deskEls[id]; if (!rec) return;
+  rec.root.classList.toggle("active", !!on);
+}
+function dimAll() {
+  Object.keys(deskEls).forEach(function (id) { setDeskActive(id, false); });
+  Object.keys(teamEls).forEach(function (s) { teamEls[s].classList.remove("lit"); });
+}
+function showChip(id, text, kind) {
+  var rec = deskEls[id]; if (!rec) return;
+  rec.chip.textContent = text;
+  rec.chip.className = "chip show " + (kind || "neu");
+}
+function flashError(id) {
+  var rec = deskEls[id]; if (!rec) return;
+  rec.root.classList.add("err");
+  setTimeout(function () { rec.root.classList.remove("err"); }, 1200);
+}
+
+/* ---------- one active bubble per team zone at a time ---------- */
+var lastBubbleDesk = {}; // team stage -> desk id currently showing a full bubble
+function showBubbleExclusive(deskId) {
+  var team = DESK_TEAM[deskId];
+  if (team) {
+    var prev = lastBubbleDesk[team];
+    if (prev && prev !== deskId) {
+      var prevRec = deskEls[prev];
+      if (prevRec) {
+        prevRec.bubble.classList.remove("show");     // fade out the previous speaker's bubble
+        typingTokens[prev] = (typingTokens[prev] || 0) + 1; // stop any in-flight typing on it
+      }
+    }
+    lastBubbleDesk[team] = deskId;
+  }
+}
+
+/* clamp + anchor: keep the bubble inside the floor bounds, opening leftward
+   when the desk sits near the right edge so it never clips */
+function positionBubble(deskId) {
+  var rec = deskEls[deskId];
+  if (!rec) return;
+  var floorRect = floor.getBoundingClientRect();
+  var deskRect = rec.root.getBoundingClientRect();
+  var s = curScale || 1;
+  var half = 150 * s;   // half of the ~300px max bubble width, in current screen px
+  var margin = 10 * s;
+  var deskCenterX = deskRect.left + deskRect.width / 2;
+  var overflowsRight = (deskCenterX + half) > (floorRect.right - margin);
+  var overflowsLeft = (deskCenterX - half) < (floorRect.left + margin);
+  // 왼쪽 끝은 오른쪽으로 열고(flipL), 오른쪽 끝은 왼쪽으로 열어(flip) 잘림 방지
+  rec.bubble.classList.toggle("flipL", !!overflowsLeft);
+  rec.bubble.classList.toggle("flip", !!overflowsRight && !overflowsLeft);
+}
+
+/* fly a glowing packet from one desk to another; returns promise */
+function flyPacket(fromId, toId) {
+  var a = deskEls[fromId], b = deskEls[toId];
+  if (!a || !b) return Promise.resolve();
+  var fi = floor.getBoundingClientRect();
+  var ea = (a.char || a.root).getBoundingClientRect();
+  var eb = (b.char || b.root).getBoundingClientRect();
+  // getBoundingClientRect() is post-transform (post-scale) screen px, but the
+  // packet lives inside the scaled ancestor, so its own transform:translate()
+  // operates in pre-scale local px — divide the screen-space delta by the
+  // current scale factor to land in the right spot without double-scaling.
+  var s = curScale || 1;
+  var ax = (ea.left - fi.left + ea.width / 2) / s - 15;
+  var ay = (ea.top - fi.top + ea.height / 2) / s - 11;
+  var bx = (eb.left - fi.left + eb.width / 2) / s - 15;
+  var by = (eb.top - fi.top + eb.height / 2) / s - 11;
+
+  var pk = document.createElement("div");
+  pk.className = "packet";
+  pk.innerHTML = '<div class="trail"></div><div class="doc"></div>';
+  packetLayer.appendChild(pk);
+  pk.style.transform = "translate(" + ax + "px," + ay + "px)";
+  var ang = Math.atan2(by - ay, bx - ax) * 180 / Math.PI;
+  pk.querySelector(".trail").style.transform = "translate(-100%,-50%) rotate(" + ang + "deg)";
+  return new Promise(function (resolve) {
+    requestAnimationFrame(function () {
+      requestAnimationFrame(function () {
+        pk.style.transform = "translate(" + bx + "px," + by + "px)";
+      });
+    });
+    var done = false;
+    function fin() { if (done) return; done = true; if (pk.parentNode) pk.parentNode.removeChild(pk); resolve(); }
+    pk.addEventListener("transitionend", fin);
+    setTimeout(fin, 950);
+  });
+}
+
+/* ---------- 실시간 브리핑: 모든 팀 발언을 하나의 피드로 통합 ---------- */
+var FEED_MAP = {
+  "analysts|manager": { label: "🔎 애널리스트", color: "var(--blue)" },
+  "research|bull":    { label: "🐂 Bull",       color: "var(--green)" },
+  "research|bear":    { label: "🐻 Bear",       color: "var(--red)" },
+  "research|manager": { label: "⚖ 리서치팀장",  color: "var(--gold)" },
+  "risk|risky":       { label: "⚡ 공격형",     color: "var(--amber)" },
+  "risk|neutral":     { label: "⚖ 중립형",     color: "var(--amber)" },
+  "risk|safe":        { label: "🛡 보수형",     color: "var(--amber)" },
+  "risk|manager":     { label: "🛡 리스크팀장",  color: "var(--gold)" }
+};
+var FEED_MAX = 12;
+var feedItems = [];
+function pushFeed(stage, speaker, text) {
+  if (!text) return;
+  var m = FEED_MAP[stage + "|" + speaker];
+  var label = m ? m.label : (STAGE_LABEL[stage] || stage);
+  var color = m ? m.color : ((TEAM_ACCENT[stage] && TEAM_ACCENT[stage].c) || "var(--muted)");
+  feedItems.push({ label: label, color: color, text: String(text) });
+  if (feedItems.length > 50) feedItems.shift();  // cap history, only last FEED_MAX are rendered
+  renderFeed();
+}
+function renderFeed() {
+  var body = document.getElementById("briefingBody");
+  var empty = document.getElementById("briefingEmpty");
+  if (!body) return;
+  if (!feedItems.length) {
+    body.innerHTML = '<div class="briefing-empty" id="briefingEmpty">발언 대기 중...</div>';
+    return;
+  }
+  var shown = feedItems.slice(-FEED_MAX);
+  body.innerHTML = shown.map(function (it, idx) {
+    var fade = 1 - (shown.length - 1 - idx) * 0.055;  // newest = 1, older entries fade slightly
+    fade = Math.max(0.45, fade);
+    return '<div class="bf-row" style="opacity:' + fade + '">' +
+      '<span class="bf-tag" style="color:' + it.color + '">' + escapeHtml(it.label) + '</span>' +
+      '<span class="bf-text">' + escapeHtml(it.text) + '</span></div>';
+  }).join("");
+  body.scrollTop = body.scrollHeight;  // auto-scroll to newest (bottom)
+}
+function clearFeed() { feedItems = []; renderFeed(); }
+
+/* ---------- state ---------- */
+var counters = { llm: 0, decisions: 0 };
+var lastAnchor = null;
+var lastId = 0;
+var replaying = false;
+var liveOn = true;
+
+/* ---------- the single event renderer (drives replay + live) ---------- */
+function renderEvent(ev) {
+  var p = {};
+  try { p = JSON.parse(ev.payload || "{}"); } catch (e) { p = {}; }
+  var type = ev.event_type;
+
+  if (type === "stage_start") return onStageStart(p.stage);
+  if (type === "message")     return onMessage(p, ev.ticker);
+  if (type === "decision")    return onDecision(p, ev.ticker);
+  if (type === "llm_call")    { counters.llm++; countUp(document.getElementById("statLlm"), counters.llm); return Promise.resolve(); }
+  if (type === "order")       return onOrder(p, ev.ticker);
+  if (type === "approval")    return onApproval(p);
+  if (type === "error")       { var d = STAGE_ANCHOR[p.stage] || "fund-mgr"; flashError(d); return Promise.resolve(); }
+  return Promise.resolve(); // ignore unknowns
+}
+
+function onStageStart(stage) {
+  if (!STAGE_DESKS[stage]) return Promise.resolve();
+  dimAll();
+  teamEls[stage] && teamEls[stage].classList.add("lit");
+  STAGE_DESKS[stage].forEach(function (id) { setDeskActive(id, true); });
+  var nameEl = document.getElementById("stageName");
+  nameEl.textContent = STAGE_LABEL[stage] || stage;
+  nameEl.style.color = "";
+  var anchor = STAGE_ANCHOR[stage];
+  var flight = Promise.resolve();
+  if (lastAnchor && lastAnchor !== anchor) flight = flyPacket(lastAnchor, anchor);
+  lastAnchor = anchor;
+  return flight;
+}
+
+function onMessage(p, ticker) {
+  pushFeed(p.stage, p.speaker, p.content);  // consolidated "실시간 브리핑" feed (in addition to the desk bubble below)
+  var deskId = speakerToDesk(p.stage, p.speaker);
+  if (!deskId) return Promise.resolve();
+  if (teamEls[p.stage]) teamEls[p.stage].classList.add("lit");
+  setDeskActive(deskId, true);
+  showBubbleExclusive(deskId);
+  positionBubble(deskId);
+  return typeInto(deskId, p.content, false);
+}
+
+function onDecision(p, ticker) {
+  var stage = p.stage || "";
+  // analyst desk decisions
+  if (ANALYST_DESK[stage]) {
+    var id = ANALYST_DESK[stage];
+    var pay = p.payload || {};
+    setDeskActive(id, true);
+    if (teamEls.analysts) teamEls.analysts.classList.add("lit");
+    var kind = pay.stance === "POSITIVE" || pay.stance === "BULLISH" || pay.stance === "BUY" ? "pos"
+             : pay.stance === "NEGATIVE" || pay.stance === "BEARISH" || pay.stance === "SELL" ? "neg" : "neu";
+    showChip(id, (pay.stance || "") + " " + (pay.score !== undefined ? pay.score : ""), kind);
+    showBubbleExclusive(id);
+    positionBubble(id);
+    return typeInto(id, pay.summary || "", false);
+  }
+  // trader decision
+  if (stage === "trader") {
+    var tp = p.payload || {};
+    setDeskActive("trader", true);
+    var tk = tp.action === "BUY" ? "pos" : tp.action === "SELL" ? "neg" : "neu";
+    showChip("trader", (tp.action || "") + (tp.quantity !== undefined ? " " + tp.quantity + "주" : ""), tk);
+    if (tp.rationale) {
+      showBubbleExclusive("trader");
+      positionBubble("trader");
+      typeInto("trader", tp.rationale, false);
+    }
+    return Promise.resolve();
+  }
+  // fund manager final decision -> status screen + approval terminal
+  if (stage === "fund_manager") {
+    var fp = p.payload || {};
+    counters.decisions++;
+    countUp(document.getElementById("statDec"), counters.decisions);
+    setDeskActive("fund-mgr", true);
+    var fk = fp.action === "BUY" ? "pos" : fp.action === "SELL" ? "neg" : "neu";
+    var chipTxt = (fp.action || "") + (fp.quantity !== undefined ? " " + fp.quantity + "주" : "");
+    showChip("fund-mgr", chipTxt, fk);
+    // status screen reflects decision — with Korean stock name
+    var nameEl = document.getElementById("stageName");
+    nameEl.textContent = stockLabel(ticker || fp.ticker, fp.name) + " · " + (fp.action || "");
+    nameEl.style.color = fp.action === "BUY" ? "#4fe0a0" : fp.action === "SELL" ? "#ff7d92" : "#ffce7a";
+    var bubbleTxt = fp.vetoed ? ("🚫 거부: " + (fp.veto_reason || "펀드매니저 거부")) : (fp.rationale || (fp.action + " 승인"));
+    showBubbleExclusive("fund-mgr");
+    positionBubble("fund-mgr");
+    typeInto("fund-mgr", bubbleTxt, false);
+    // hand off to approval terminal
+    return flyPacket("fund-mgr", "approval").then(function () {
+      teamEls.approval && teamEls.approval.classList.add("lit");
+      var rec = deskEls.approval;
+      rec.root.classList.add("active");
+      if (fp.vetoed) {
+        rec.root.classList.remove("active"); flashError("approval");
+        rec.termMsg.textContent = "거부됨";
+      } else {
+        rec.termMsg.textContent = chipTxt + "\n전송 완료";
+      }
+    });
+  }
+  return Promise.resolve();
+}
+
+function onOrder(p, ticker) {
+  setDeskActive("trader", true);
+  var a = p.action || p.side || "";
+  if (a) showChip("trader", a + (p.quantity !== undefined ? " " + p.quantity + "주" : ""), a === "BUY" ? "pos" : a === "SELL" ? "neg" : "neu");
+  return Promise.resolve();
+}
+function onApproval(p) {
+  var rec = deskEls.approval;
+  teamEls.approval && teamEls.approval.classList.add("lit");
+  rec.root.classList.add("active");
+  rec.termMsg.textContent = (p.status === "rejected" || p.approved === false) ? "거부됨" : "승인 전송";
+  return Promise.resolve();
+}
+
+/* ---------- clear / reset ---------- */
+function clearBoard() {
+  dimAll();
+  Object.keys(deskEls).forEach(function (id) {
+    var rec = deskEls[id];
+    rec.bubble.classList.remove("show");
+    rec.bubbleText.textContent = "";
+    if (rec.chip) rec.chip.className = "chip";
+    if (rec.termMsg) rec.termMsg.textContent = "대기";
+  });
+  lastAnchor = null;
+  lastBubbleDesk = {};
+  clearFeed();
+  counters.llm = 0; counters.decisions = 0;
+  var le = document.getElementById("statLlm"); le.dataset.val = 0; le.textContent = "0";
+  var de = document.getElementById("statDec"); de.dataset.val = 0; de.textContent = "0";
+  var nm = document.getElementById("stageName"); nm.textContent = "대기"; nm.style.color = "";
+}
+
+/* ---------- live polling ---------- */
+async function poll() {
+  if (replaying || !liveOn) return;
+  try {
+    var r = await fetch("/events?after=" + lastId).then(function (x) { return x.json(); });
+    for (var i = 0; i < r.events.length; i++) {
+      renderEvent(r.events[i]);       // fire-and-forget in live mode
+      await sleep(120);
+    }
+    lastId = r.last_id;
+  } catch (e) { /* server warming up */ }
+}
+
+/* ---------- summary (status screen data) ---------- */
+async function loadSummary() {
+  try {
+    var s = await fetch("/summary").then(function (x) { return x.json(); });
+    if (s.balance) {
+      countUp(document.getElementById("statEval"), Number(s.balance.total_eval || 0), "원");
+      countUp(document.getElementById("statCashV"), Number(s.balance.cash || 0), "원");
+      document.getElementById("statCash").textContent = "현금 " + fmtWon(s.balance.cash);
+    }
+    if (s.tickers && s.tickers.length) renderTickers(s.tickers);
+    if (s.runs && s.runs.length) {
+      var sel = document.getElementById("runSelect");
+      var cur = sel.value;
+      sel.innerHTML = '<option value="">run 선택...</option>' +
+        s.runs.map(function (r) { return '<option value="' + r + '">' + r + '</option>'; }).join("");
+      if (cur) sel.value = cur;
+      else sel.value = s.runs[0];   // default to newest
+    }
+  } catch (e) { /* server warming up */ }
+}
+
+/* deterministic pseudo up/down for visual variety (showcase footage) */
+function pseudoDelta(ticker) {
+  var h = 0; for (var i = 0; i < ticker.length; i++) h = (h * 31 + ticker.charCodeAt(i)) & 0xffff;
+  var pct = ((h % 470) - 190) / 100;  // -1.9% .. +2.8%
+  return pct;
+}
+function renderTickers(tickers) {
+  var track = document.getElementById("tickTrack");
+  var items = tickers.map(function (t) {
+    var pct = pseudoDelta(t.ticker);
+    var up = pct >= 0;
+    var label = stockLabel(t.ticker, t.name);
+    return '<span class="tick"><span class="t">' + escapeHtml(label) + '</span>' +
+      '<span class="p">' + Number(t.close).toLocaleString("ko-KR") + '</span>' +
+      '<span class="d ' + (up ? "up" : "dn") + '">' + (up ? "▲" : "▼") + " " +
+      Math.abs(pct).toFixed(2) + '%</span></span>';
+  });
+  track.innerHTML = items.join("") + items.join("");
+}
+
+/* ---------- replay (cinematic) ---------- */
+async function replay(runId) {
+  if (!runId) return;
+  replaying = true;
+  clearBoard();
+  var st = document.getElementById("status");
+  st.textContent = "리플레이 재생 중 · " + runId;
+  st.classList.add("play");
+  document.getElementById("replayBtn").disabled = true;
+  document.getElementById("runId").textContent = runId;
+  try {
+    var r = await fetch("/replay?run_id=" + encodeURIComponent(runId)).then(function (x) { return x.json(); });
+    for (var i = 0; i < r.events.length; i++) {
+      await renderEvent(r.events[i]);   // await typing + packet flight
+      await sleep(400);
+    }
+  } catch (e) { /* ignore */ }
+  finally {
+    replaying = false;
+    document.getElementById("replayBtn").disabled = false;
+    st.textContent = liveOn ? "라이브 폴링 중 · 1초 간격" : "라이브 폴링 정지";
+    st.classList.remove("play");
+  }
+}
+
+/* ---------- wiring ---------- */
+document.getElementById("replayBtn").addEventListener("click", function () {
+  replay(document.getElementById("runSelect").value);
+});
+var liveToggle = document.getElementById("liveToggle");
+liveToggle.addEventListener("click", function () {
+  liveOn = !liveOn;
+  liveToggle.classList.toggle("on", liveOn);
+  document.getElementById("liveLbl").textContent = liveOn ? "LIVE 폴링 ON" : "LIVE 폴링 OFF";
+  document.getElementById("status").textContent = liveOn ? "라이브 폴링 중 · 1초 간격" : "라이브 폴링 정지";
+});
+
+function tickClock() {
+  document.getElementById("clock").textContent = new Date().toLocaleTimeString("ko-KR");
+}
+
+setInterval(poll, 1000);
+setInterval(loadSummary, 5000);
+setInterval(tickClock, 1000);
+loadSummary();
+tickClock();
+fitFloor();
+
+/* ============ 보유종목 실시간 시세 사이드 패널 ============ */
+(function () {
+  var PAGE_SIZE = 5;
+  var POLL_MS = 10000;   // KIS 요청 제한 존중 — 10초 간격 이상으로 빠르게 하지 않음
+  var ROTATE_MS = 4000;  // 페이지 자동 전환 간격
+
+  var bodyEl = document.getElementById("heldBody");
+  var dotsEl = document.getElementById("heldDots");
+  var demoBadge = document.getElementById("heldDemoBadge");
+  var marketBadge = document.getElementById("heldMarketBadge");
+  var countEl = document.getElementById("heldCount");
+  var updatedEl = document.getElementById("heldUpdated");
+
+  var pages = [];
+  var pageEls = [];
+  var curPage = 0;
+  var rotateTimer = null;
+
+  function fmtPrice(n) {
+    n = Number(n) || 0;
+    return n.toLocaleString("ko-KR");
+  }
+
+  function rowHtml(row) {
+    var code = String(row.ticker || "");
+    // 모의투자 잔고는 name을 코드로 채우므로, name이 코드와 같으면 한글명 맵을 우선 사용
+    var nm = (row.name && row.name !== code) ? row.name : (STOCK_NAMES[code] || row.name || code);
+    var price = Number(row.price) || 0;
+    // 시세 0 → 국내 시세 미지원(해외 티커 등). 0원 대신 안내 표기.
+    if (price <= 0) {
+      return (
+        '<div class="held-row">' +
+        '<span class="hnwrap"><span class="hn">' + escapeHtml(nm) + '</span>' +
+        '<span class="hc">' + escapeHtml(code) + '</span></span>' +
+        '<span class="hp">—</span>' +
+        '<span class="hd na">해외/미지원</span>' +
+        '</div>'
+      );
+    }
+    var up = Number(row.change_rate) >= 0;
+    var arrow = up ? "▲" : "▼";
+    var rate = Math.abs(Number(row.change_rate) || 0).toFixed(2);
+    return (
+      '<div class="held-row">' +
+      '<span class="hnwrap"><span class="hn">' + escapeHtml(nm) + '</span>' +
+      '<span class="hc">' + escapeHtml(code) + '</span></span>' +
+      '<span class="hp">' + fmtPrice(price) + '</span>' +
+      '<span class="hd ' + (up ? "up" : "dn") + '">' + arrow + " " + rate + "%</span>" +
+      '</div>'
+    );
+  }
+
+  function clearRotate() {
+    if (rotateTimer) { clearInterval(rotateTimer); rotateTimer = null; }
+  }
+
+  function showPage(idx) {
+    if (!pageEls.length) return;
+    curPage = ((idx % pageEls.length) + pageEls.length) % pageEls.length;
+    for (var i = 0; i < pageEls.length; i++) {
+      pageEls[i].classList.toggle("show", i === curPage);
+    }
+    var dots = dotsEl.querySelectorAll(".dot2");
+    for (var d = 0; d < dots.length; d++) {
+      dots[d].classList.toggle("on", d === curPage);
+    }
+  }
+
+  function render(data) {
+    var held = (data && data.held) || [];
+
+    demoBadge.style.display = data && data.demo ? "" : "none";
+    marketBadge.style.display = data && data.market_open === false ? "" : "none";
+    countEl.textContent = held.length + "종목";
+    updatedEl.textContent = new Date().toLocaleTimeString("ko-KR");
+
+    clearRotate();
+    bodyEl.innerHTML = "";
+    dotsEl.innerHTML = "";
+    pages = [];
+    pageEls = [];
+    curPage = 0;
+
+    if (!held.length) {
+      var emptyDiv = document.createElement("div");
+      emptyDiv.className = "held-empty";
+      emptyDiv.textContent = "보유 종목 없음";
+      bodyEl.appendChild(emptyDiv);
+      return;
+    }
+
+    for (var i = 0; i < held.length; i += PAGE_SIZE) {
+      pages.push(held.slice(i, i + PAGE_SIZE));
+    }
+
+    pages.forEach(function (pageRows, idx) {
+      var pageDiv = document.createElement("div");
+      pageDiv.className = "held-page";
+      pageDiv.innerHTML = pageRows.map(rowHtml).join("");
+      bodyEl.appendChild(pageDiv);
+      pageEls.push(pageDiv);
+
+      if (pages.length > 1) {
+        var dot = document.createElement("span");
+        dot.className = "dot2";
+        dotsEl.appendChild(dot);
+      }
+    });
+
+    showPage(0);
+
+    if (pages.length > 1) {
+      rotateTimer = setInterval(function () {
+        showPage(curPage + 1);
+      }, ROTATE_MS);
+    }
+  }
+
+  async function pollHeld() {
+    try {
+      var res = await fetch("/held_prices");
+      var data = await res.json();
+      render(data);
+    } catch (e) {
+      render({ held: [], market_open: false, demo: false });
+    }
+  }
+
+  setInterval(pollHeld, POLL_MS);
+  pollHeld();
+})();
+</script>
+</body>
+</html>
