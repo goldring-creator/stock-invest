@@ -120,8 +120,10 @@
   .tick .d.dn { color: #ff7d92; }
 
   /* ============ 실시간 브리핑 (consolidated speaker feed) ============ */
+  /* now nested inside .left-col, stacked above the office floor, so its
+     width equals the left column (office floor) width, not the full page */
   .briefing-panel {
-    margin: 6px 16px 0; flex: 0 0 auto;
+    margin: 0 0 8px; flex: 0 0 auto; width: 100%;
     border-radius: 14px;
     background: linear-gradient(180deg, var(--screen), var(--screen2));
     border: 1px solid rgba(0,0,0,0.25);
@@ -164,10 +166,19 @@
     display: flex; gap: 12px; align-items: stretch;
   }
 
+  /* left column: 실시간 브리핑 stacked above the office floor. this column's
+     width IS the briefing panel's width (no longer full page width), and the
+     held-panel (sibling, right) spans the full height of this whole column,
+     restoring its original taller size. */
+  .left-col {
+    flex: 1; min-width: 0; min-height: 0;
+    display: flex; flex-direction: column; gap: 8px;
+  }
+
   /* scale-to-fit: floor-wrap is the flexible viewport slot; .floor is a
      fixed-design-size canvas that gets transform:scale()'d (+ positioned) by
      JS to exactly fill floor-wrap with no scrollbars on either axis. */
-  .floor-wrap { flex: 1; min-width: 0; margin: 0; position: relative; overflow: hidden; }
+  .floor-wrap { flex: 1; min-width: 0; min-height: 0; margin: 0; position: relative; overflow: hidden; }
   .floor {
     position: absolute; top: 0; left: 0;
     width: 1500px; height: 760px;
@@ -490,6 +501,7 @@
 
   @media (max-width: 900px) {
     .mid-row { flex-direction: column; }
+    .left-col { width: 100%; }
     .held-panel { flex: 0 0 auto; width: 100%; }
     .stats { grid-template-columns: repeat(2, 1fr); }
     .stage-now { margin-left: 0; }
@@ -539,25 +551,27 @@
   </div>
 </div>
 
-<!-- ============ 실시간 브리핑 (모든 팀 발언 통합 피드) ============ -->
-<div class="briefing-panel">
-  <div class="briefing-head">
-    <span class="btitle">🗞 실시간 브리핑</span>
-    <span class="bf-dot"></span>
-    <span class="bf-hint">최근 5건</span>
-  </div>
-  <div class="briefing-body" id="briefingBody">
-    <div class="briefing-empty" id="briefingEmpty">발언 대기 중...</div>
-  </div>
-</div>
-
 <!-- ============ OFFICE FLOOR + 보유종목 시세 보드 ============ -->
 <div class="mid-row">
-  <div class="floor-wrap">
-    <div class="floor">
-      <div class="floor-inner" id="floor">
-        <div class="packet-layer" id="packetLayer"></div>
-        <!-- zones + teams injected here -->
+  <div class="left-col">
+    <!-- ============ 실시간 브리핑 (모든 팀 발언 통합 피드) ============ -->
+    <div class="briefing-panel">
+      <div class="briefing-head">
+        <span class="btitle">🗞 실시간 브리핑</span>
+        <span class="bf-dot"></span>
+        <span class="bf-hint">최근 5건</span>
+      </div>
+      <div class="briefing-body" id="briefingBody">
+        <div class="briefing-empty" id="briefingEmpty">발언 대기 중...</div>
+      </div>
+    </div>
+
+    <div class="floor-wrap">
+      <div class="floor">
+        <div class="floor-inner" id="floor">
+          <div class="packet-layer" id="packetLayer"></div>
+          <!-- zones + teams injected here -->
+        </div>
       </div>
     </div>
   </div>
