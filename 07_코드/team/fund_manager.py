@@ -13,6 +13,7 @@ MAX_POSITIONS = 6
 MAX_WEIGHT_PCT = 20.0
 SECTOR_CAP_PCT = 40.0
 MIN_CASH_PCT = 10.0
+MAX_ORDER_KRW = 500_000
 
 
 def _sector_of(ticker: str) -> str:
@@ -75,6 +76,15 @@ def finalize(run_id: str, ticker: str, risk_result: dict,
         if cap_cash < d["quantity"]:
             d["quantity"] = cap_cash
             d["constraints_applied"].append(f"현금 {MIN_CASH_PCT:.0f}% 유지로 축소")
+        # 6-1. 건당 50만원 한도 — 이중 방어 (설계 4.5, risk 팀의 방향 반전 방지와 별개)
+        if price <= 0:
+            d.update(action="HOLD", quantity=0)
+        else:
+            cap_order = MAX_ORDER_KRW // price
+            if cap_order < d["quantity"]:
+                d["quantity"] = cap_order
+                d["constraints_applied"].append("건당 50만원 한도로 축소")
+    if d["action"] == "BUY":
         # 6. 매크로 배율
         mult = _macro_multiplier()
         if mult < 1.0:

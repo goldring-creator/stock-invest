@@ -94,3 +94,16 @@ def test_min_cash_shrinks_quantity(tmp_db):
     d = fm.finalize("r1", "005930", RISK_BUY, "FLAG",
                     _portfolio(cash=1_300_000), 70000)
     assert d["action"] == "BUY" and d["quantity"] == 4
+
+
+def test_buy_capped_to_per_order_limit(tmp_db):
+    _seed_sector()
+    big_buy = dict(RISK_BUY, quantity=1000)
+    # 총자산·현금을 충분히 크게 잡아 섹터/비중/현금 한도에 걸리지 않게 하고
+    # 건당 50만원 한도만 남긴다 (섹터 선차단은 축소 전 수량으로 검사되므로
+    # 1000주 × 7만원 = 7천만원이 섹터 한도 40%를 넘지 않을 만큼 총자산을 키운다).
+    d = fm.finalize("r1", "005930", big_buy, "FLAG",
+                    _portfolio(cash=100_000_000, total=200_000_000), 70000)
+    assert d["action"] == "BUY"
+    assert d["quantity"] == 500_000 // 70000
+    assert any("50만원" in c for c in d["constraints_applied"])

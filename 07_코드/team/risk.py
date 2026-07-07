@@ -53,9 +53,12 @@ def review(run_id: str, ticker: str, trader_decision: dict,
     try:
         verdict = llm.call_json(judge_prompt, model=llm.MODEL_REASONING,
                                 run_id=run_id)
+        # 방향 반전 금지: HOLD로 낮추는 것만 허용, 원래 방향(BUY/SELL)은 유지
         action = verdict.get("action", trader_decision["action"])
-        if action in ("BUY", "SELL", "HOLD"):
-            result["action"] = action
+        if action == "HOLD":
+            result["action"] = "HOLD"
+        else:
+            result["action"] = trader_decision["action"]
         try:
             qty = max(0, int(verdict.get("quantity", trader_decision["quantity"])))
         except (TypeError, ValueError):

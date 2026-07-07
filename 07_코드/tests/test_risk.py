@@ -36,3 +36,21 @@ def test_judge_failure_keeps_trader_decision(tmp_db, monkeypatch):
     r = risk.review("r1", "005930", DECISION, [], {})
     assert r["action"] == "BUY" and r["quantity"] == 7
     assert "판정 실패" in r["risk_adjustment"]
+
+
+def test_judge_cannot_flip_direction(tmp_db, monkeypatch):
+    monkeypatch.setattr(risk.llm, "call", lambda *a, **k: "의견")
+    monkeypatch.setattr(risk.llm, "call_json", lambda *a, **k: {
+        "action": "SELL", "quantity": 5, "risk_adjustment": "방향 반전 시도"})
+    r = risk.review("r1", "005930", DECISION, [], {})
+    assert r["action"] == "BUY"                  # 반전 무시 — 원래 방향 유지
+    assert r["quantity"] == 5                     # 축소는 그대로 적용
+
+
+def test_judge_can_downgrade_to_hold(tmp_db, monkeypatch):
+    monkeypatch.setattr(risk.llm, "call", lambda *a, **k: "의견")
+    monkeypatch.setattr(risk.llm, "call_json", lambda *a, **k: {
+        "action": "HOLD", "quantity": 0, "risk_adjustment": "위험 과다 — 보류"})
+    r = risk.review("r1", "005930", DECISION, [], {})
+    assert r["action"] == "HOLD"
+    assert r["quantity"] == 0

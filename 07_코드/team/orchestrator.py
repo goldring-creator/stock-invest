@@ -93,9 +93,11 @@ def run_cycle(dry_run: bool = True) -> dict:
             rd = risk.review(run_id, ticker, td, reports, flags)
 
             events.emit(run_id, ticker, "stage_start", {"stage": "fund_manager"})
-            guardian = next(
-                (r.raw_metrics.get("guardian_decision", "FLAG")
-                 for r in reports if r.analyst == "fundamental"), "FLAG")
+            fundamental_report = next(
+                (r for r in reports if r.analyst == "fundamental"), None)
+            guardian = (
+                fundamental_report.raw_metrics.get("guardian_decision")
+                if fundamental_report else None) or "REJECT"
             final = fund_manager.finalize(run_id, ticker, rd, guardian,
                                           portfolio, price)
             final["flags"] = flags

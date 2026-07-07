@@ -52,3 +52,18 @@ def test_two_analyst_failures_skip_ticker(tmp_db, monkeypatch):
     out = orch.run_cycle(dry_run=True)
     assert out["results"] == []
     assert out["skipped"][0]["ticker"] == "005930"
+
+
+def test_failed_fundamental_vetoes_buy(tmp_db, monkeypatch):
+    _stub_all(monkeypatch)
+    # fundamental만 실패시켜 guardian_decision을 raw_metrics에서 못 얻게 만든다.
+    from team.analysts.base import failed_report
+    monkeypatch.setattr(orch.fundamental, "analyze",
+                        lambda t, flags: failed_report("fundamental", t))
+    # fund_manager.finalize는 스텁하지 않고 실제 구현을 사용해
+    # guardian이 REJECT로 넘어가 BUY가 거부되는지 확인한다.
+    out = orch.run_cycle(dry_run=True)
+    assert len(out["results"]) == 1
+    r = out["results"][0]
+    assert r["action"] == "HOLD"
+    assert r["vetoed"] is True
