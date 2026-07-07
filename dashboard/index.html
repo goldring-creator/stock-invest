@@ -174,16 +174,17 @@
   .floor-wrap { flex: 1; min-width: 0; min-height: 0; margin: 0; position: relative; overflow: hidden; }
   .floor {
     position: absolute; top: 0; left: 0;
-    width: 1500px; height: 760px;
+    /* shrink-wrap to the actual content so JS can recalibrate DESIGN_W/H
+       from the real bounding box (minimal letterbox / empty tan) */
+    width: max-content; height: max-content;
     transform-origin: 0 0;
-    padding: 4px 2px 10px;
+    padding: 2px;
   }
 
   /* the wooden office floor */
   .floor-inner {
-    position: relative; display: flex; align-items: stretch; gap: 22px;
-    width: 100%; height: 100%;
-    padding: 14px 22px 12px;
+    position: relative; display: flex; align-items: stretch; gap: 14px;
+    padding: 14px 16px 14px;
     border-radius: 16px;
     border: 1px solid var(--line2);
     background:
@@ -220,15 +221,15 @@
   .zone.decision .team:first-child { margin-top: 6px; }
   /* 존(팀 구역)을 배경·테두리로 뚜렷하게 구분 */
   .zone.analysis, .zone.center, .zone.decision {
-    padding: 8px 14px 14px; border-radius: 16px; border: 1.5px solid transparent;
+    padding: 8px 11px 12px; border-radius: 16px; border: 1.5px solid transparent;
   }
   .zone.analysis { background: rgba(63,118,201,0.055); border-color: rgba(63,118,201,0.30); }
   .zone.center   { background: rgba(74,91,208,0.055);  border-color: rgba(74,91,208,0.30); }
   .zone.decision { background: rgba(224,122,58,0.055); border-color: rgba(224,122,58,0.32); }
   .zone-head {
-    font-size: 12.5px; letter-spacing: 0.16em; font-weight: 800; text-transform: uppercase;
-    color: var(--ink2); text-align: center; margin: -2px auto 6px; align-self: center;
-    padding: 4px 16px; border-radius: 20px; border: 1.5px solid var(--line2);
+    font-size: 15px; letter-spacing: 0.15em; font-weight: 800; text-transform: uppercase;
+    color: var(--ink2); text-align: center; margin: -2px auto 7px; align-self: center;
+    padding: 5px 19px; border-radius: 22px; border: 1.5px solid var(--line2);
     background: rgba(255,255,255,0.72);
   }
   .zone.analysis .zone-head { color: #2f5aa8; border-color: rgba(63,118,201,0.5); }
@@ -238,7 +239,7 @@
   /* flow arrow between zones */
   .flow {
     align-self: center; display: flex; align-items: center; color: var(--line2);
-    font-size: 26px; font-weight: 700; user-select: none;
+    font-size: 30px; font-weight: 700; user-select: none;
   }
   .flow .arw {
     color: #b79c6f; text-shadow: 0 1px 0 rgba(255,255,255,0.5);
@@ -267,32 +268,32 @@
   .team.lit { border-color: var(--tc, var(--blue)); background: linear-gradient(180deg, var(--tcbg, rgba(63,118,201,0.10)), rgba(255,255,255,0.35)); box-shadow: inset 0 1px 0 rgba(255,255,255,0.85), 0 8px 22px rgba(120,90,45,0.2); }
 
   .team-label {
-    font-size: 10.5px; letter-spacing: 0.06em; color: var(--ink2); font-weight: 700;
-    margin-bottom: 5px; white-space: nowrap;
-    display: inline-flex; align-items: center; gap: 6px;
-    padding: 2px 11px; border-radius: 20px; background: rgba(255,255,255,0.6);
+    font-size: 13.5px; letter-spacing: 0.05em; color: var(--ink2); font-weight: 700;
+    margin-bottom: 6px; white-space: nowrap;
+    display: inline-flex; align-items: center; gap: 7px;
+    padding: 3px 13px; border-radius: 20px; background: rgba(255,255,255,0.6);
     border: 1px solid var(--line);
   }
   .team.lit .team-label { color: var(--tc, var(--blue)); border-color: var(--tc, var(--blue)); }
-  .desks { display: flex; gap: 14px; align-items: flex-start; justify-content: center; }
+  .desks { display: flex; gap: 16px; align-items: flex-start; justify-content: center; }
   /* team hierarchy: 팀장(leader) row on top, member row below — when a team
      has both, add a little extra breathing room between the two rows */
   .desks + .desks { margin-top: 6px; }
 
   /* ---- a desk unit ---- */
   .desk {
-    width: 100px; display: flex; flex-direction: column; align-items: center;
-    position: relative; padding-top: 46px;
+    width: 126px; display: flex; flex-direction: column; align-items: center;
+    position: relative; padding-top: 56px;
   }
-  .desk.mgr { width: 104px; }
+  .desk.mgr { width: 130px; }
 
   /* speech bubble — one active bubble per team, clamped, wraps, never clipped */
   .bubble {
     position: absolute; bottom: 100%; left: 50%; transform: translate(-50%, 8px);
-    width: max-content; min-width: 72px; max-width: 240px; margin-bottom: 8px;
+    width: max-content; min-width: 92px; max-width: 300px; margin-bottom: 8px;
     background: var(--panel); border: 1px solid var(--line2);
-    border-radius: 12px; padding: 9px 12px;
-    font-size: 11.5px; line-height: 1.5; color: var(--ink);
+    border-radius: 14px; padding: 11px 14px;
+    font-size: 15px; line-height: 1.5; color: var(--ink);
     box-shadow: 0 10px 26px rgba(90,65,30,0.22);
     opacity: 0; pointer-events: none; transition: opacity .25s, transform .25s;
     z-index: 30; text-align: left; word-break: keep-all; overflow-wrap: anywhere;
@@ -322,18 +323,18 @@
   @keyframes blink { 50% { opacity: 0; } }
 
   /* flat-illustration person */
-  .char { position: relative; width: 56px; height: 52px; display: flex; align-items: flex-end; justify-content: center; z-index: 4; }
-  .sprite { width: 52px; height: auto; filter: drop-shadow(0 3px 3px rgba(90,65,30,0.25)); }
+  .char { position: relative; width: 74px; height: 66px; display: flex; align-items: flex-end; justify-content: center; z-index: 4; }
+  .sprite { width: 70px; height: auto; filter: drop-shadow(0 3px 3px rgba(90,65,30,0.25)); }
   .desk.active .sprite { animation: bob 0.7s ease-in-out infinite alternate; }
-  @keyframes bob { from { transform: translateY(0); } to { transform: translateY(-2.5px); } }
+  @keyframes bob { from { transform: translateY(0); } to { transform: translateY(-3px); } }
   .arm { transform-box: fill-box; transform-origin: top center; }
   .desk.active .arm-l { animation: type 0.24s ease-in-out infinite alternate; }
   .desk.active .arm-r { animation: type 0.24s ease-in-out infinite alternate-reverse; }
   @keyframes type { from { transform: translateY(0) rotate(0deg); } to { transform: translateY(1.6px) rotate(2deg); } }
 
   /* the MacBook on the desk */
-  .macwrap { position: relative; margin-top: -8px; z-index: 3; }
-  .mac { width: 74px; height: auto; display: block; filter: drop-shadow(0 5px 6px rgba(90,65,30,0.3)); }
+  .macwrap { position: relative; margin-top: -10px; z-index: 3; }
+  .mac { width: 96px; height: auto; display: block; filter: drop-shadow(0 5px 6px rgba(90,65,30,0.3)); }
   .mac .mac-screen { transition: fill .3s; }
   .mac .mac-logo { transition: opacity .3s, filter .3s; opacity: .45; }
   .mac .mac-lines { opacity: 0; transition: opacity .3s; }
@@ -346,10 +347,10 @@
 
   /* nameplate */
   .plate {
-    margin-top: 6px; font-size: 10.5px; letter-spacing: 0.01em;
+    margin-top: 8px; font-size: 14px; letter-spacing: 0.01em;
     color: var(--ink2); text-align: center; white-space: nowrap;
-    padding: 3px 8px; border-radius: 12px; border: 1px solid transparent;
-    display: flex; flex-direction: column; align-items: center; gap: 3px; font-weight: 600;
+    padding: 4px 10px; border-radius: 12px; border: 1px solid transparent;
+    display: flex; flex-direction: column; align-items: center; gap: 4px; font-weight: 600;
   }
   .desk.active .plate { color: var(--ink); border-color: var(--line2); background: rgba(255,255,255,0.7); }
   .desk.mgr .plate { color: var(--gold); font-weight: 700; }
@@ -357,8 +358,8 @@
 
   /* result chip */
   .chip {
-    font-size: 9.5px; font-weight: 700; letter-spacing: 0.02em;
-    padding: 2px 8px; border-radius: 10px; opacity: 0;
+    font-size: 12.5px; font-weight: 700; letter-spacing: 0.02em;
+    padding: 3px 10px; border-radius: 11px; opacity: 0;
     transform: translateY(3px); transition: opacity .3s, transform .3s;
     border: 1px solid currentColor; white-space: nowrap; background: var(--panel);
   }
@@ -368,16 +369,16 @@
   .chip.neu { color: var(--amber); }
 
   /* telegram approval terminal */
-  .desk.terminal { width: 128px; padding-top: 24px; }
+  .desk.terminal { width: 158px; padding-top: 30px; }
   .term-screen {
-    width: 96px; height: 92px; border-radius: 14px; margin-top: 4px;
+    width: 120px; height: 116px; border-radius: 16px; margin-top: 4px;
     background: linear-gradient(180deg, #1a2233, #0f1626);
     border: 1px solid var(--line2); position: relative; overflow: hidden;
     display: flex; flex-direction: column; align-items: center; justify-content: center;
     gap: 6px; box-shadow: 0 8px 20px rgba(90,65,30,0.28);
   }
-  .term-screen .ic { font-size: 30px; filter: grayscale(0.4); }
-  .term-msg { font-size: 9.5px; color: #93a2be; text-align: center; padding: 0 6px; line-height: 1.35; white-space: pre-line; }
+  .term-screen .ic { font-size: 38px; filter: grayscale(0.4); }
+  .term-msg { font-size: 12px; color: #93a2be; text-align: center; padding: 0 6px; line-height: 1.35; white-space: pre-line; }
   .desk.terminal.active .term-screen {
     border-color: var(--teal);
     box-shadow: 0 0 20px rgba(47,158,138,0.45);
@@ -389,13 +390,13 @@
   /* flying data packet (a paper document) */
   .packet-layer { position: absolute; inset: 0; pointer-events: none; z-index: 50; }
   .packet {
-    position: absolute; top: 0; left: 0; width: 24px; height: 18px;
+    position: absolute; top: 0; left: 0; width: 30px; height: 22px;
     transform: translate(-999px, -999px);
     transition: transform 0.82s cubic-bezier(.5,-0.15,.35,1.2);
     will-change: transform;
   }
   .packet .doc {
-    width: 24px; height: 18px; border-radius: 3px; position: relative;
+    width: 30px; height: 22px; border-radius: 3px; position: relative;
     background: linear-gradient(180deg, #ffffff, #eef3ff);
     box-shadow: 0 3px 10px rgba(60,90,160,0.5), 0 0 0 1px rgba(120,150,220,0.5);
     border: 1px solid #dfe8ff;
@@ -786,23 +787,21 @@ var packetLayer = document.getElementById("packetLayer");
 /* ---------- scale-to-fit: keep the whole floor on one screen, no scroll ---------- */
 var floorScaleEl = document.querySelector(".floor");
 var floorWrapEl = document.querySelector(".floor-wrap");
-var DESIGN_W = 1500, DESIGN_H = 760;
+var DESIGN_W = 1200, DESIGN_H = 760;
 var curScale = 1;
 function fitFloor() {
   if (!floorWrapEl || !floorScaleEl) return;
   var w = floorWrapEl.clientWidth, h = floorWrapEl.clientHeight;
   if (!w || !h) return;
+  // letterbox scale-to-fit; the tight content bbox (DESIGN_W/H, recalibrated
+  // from real rendered content) lets this scale the office UP to fill the
+  // column across all window sizes, with only minimal unavoidable letterbox.
   var s = Math.min(w / DESIGN_W, h / DESIGN_H);
-  s = Math.max(0.35, Math.min(1.6, s));
+  s = Math.max(0.4, Math.min(2.4, s));
   curScale = s;
+  // center in both axes so any residual letterbox is balanced (fuller look)
   var left = Math.round((w - DESIGN_W * s) / 2);
-  // bottom-anchor (with a little breathing room) instead of vertical
-  // centering, so the floor's bottom edge lines up with the held panel's
-  // bottom edge on the right. getBoundingClientRect()-based math elsewhere
-  // (flyPacket, positionBubble) reads live rects, so it stays correct
-  // regardless of this anchor.
-  var bottomGap = 10;
-  var top = Math.max(0, Math.round(h - DESIGN_H * s - bottomGap));
+  var top = Math.max(0, Math.round((h - DESIGN_H * s) / 2));
   floorScaleEl.style.left = left + "px";
   floorScaleEl.style.top = top + "px";
   floorScaleEl.style.transform = "scale(" + s + ")";
@@ -836,15 +835,16 @@ window.addEventListener("load", fitFloor);
     }
   });
 
-  // teams with a leader-on-top/members-below split are taller than before —
-  // recompute the true design height from actual rendered content (instead
-  // of trusting the original 760px constant) so fitFloor()'s scale-to-fit
-  // keeps everything on one screen with no clipping or wasted space.
-  var prevHeight = floorScaleEl.style.height;
-  floorScaleEl.style.height = "auto";
-  var neededH = Math.ceil(floorScaleEl.getBoundingClientRect().height);
-  DESIGN_H = Math.max(DESIGN_H, neededH);
-  floorScaleEl.style.height = DESIGN_H + "px";
+  // recalibrate the design canvas to the ACTUAL rendered content bounding
+  // box (BOTH width and height) — the floor is shrink-wrapped (max-content)
+  // to the tight content, so this aspect ratio closely matches the content's
+  // real shape. That maximizes fitFloor()'s min()-scale (elements scale UP to
+  // fill the column) and minimizes empty tan / letterbox at every size.
+  floorScaleEl.style.width = "max-content";
+  floorScaleEl.style.height = "max-content";
+  var bbox = floorScaleEl.getBoundingClientRect();
+  DESIGN_W = Math.ceil(bbox.width);
+  DESIGN_H = Math.ceil(bbox.height);
 
   fitFloor();
 })();
@@ -1027,7 +1027,7 @@ function positionBubble(deskId) {
   var floorRect = floor.getBoundingClientRect();
   var deskRect = rec.root.getBoundingClientRect();
   var s = curScale || 1;
-  var half = 120 * s;   // half of the ~240px max bubble width, in current screen px
+  var half = 150 * s;   // half of the ~300px max bubble width, in current screen px
   var margin = 10 * s;
   var deskCenterX = deskRect.left + deskRect.width / 2;
   var overflowsRight = (deskCenterX + half) > (floorRect.right - margin);
@@ -1049,10 +1049,10 @@ function flyPacket(fromId, toId) {
   // operates in pre-scale local px — divide the screen-space delta by the
   // current scale factor to land in the right spot without double-scaling.
   var s = curScale || 1;
-  var ax = (ea.left - fi.left + ea.width / 2) / s - 12;
-  var ay = (ea.top - fi.top + ea.height / 2) / s - 9;
-  var bx = (eb.left - fi.left + eb.width / 2) / s - 12;
-  var by = (eb.top - fi.top + eb.height / 2) / s - 9;
+  var ax = (ea.left - fi.left + ea.width / 2) / s - 15;
+  var ay = (ea.top - fi.top + ea.height / 2) / s - 11;
+  var bx = (eb.left - fi.left + eb.width / 2) / s - 15;
+  var by = (eb.top - fi.top + eb.height / 2) / s - 11;
 
   var pk = document.createElement("div");
   pk.className = "packet";
