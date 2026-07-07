@@ -166,14 +166,22 @@
   }
   .zone.center { justify-content: center; }
   .zone.decision { justify-content: center; gap: 10px; }
-  .zone-head {
-    font-size: 11px; letter-spacing: 0.16em; font-weight: 700; text-transform: uppercase;
-    color: var(--ink2); text-align: center; margin-bottom: 1px;
-    padding: 3px 0; border-bottom: 2px solid var(--line2);
+  /* 존(팀 구역)을 배경·테두리로 뚜렷하게 구분 */
+  .zone.analysis, .zone.center, .zone.decision {
+    padding: 8px 14px 14px; border-radius: 16px; border: 1.5px solid transparent;
   }
-  .zone.analysis .zone-head { color: #2f5aa8; border-color: rgba(63,118,201,0.4); }
-  .zone.decision .zone-head { color: #b0483f; border-color: rgba(224,122,58,0.45); }
-  .zone.center   .zone-head { color: #3f45b0; border-color: rgba(74,91,208,0.4); }
+  .zone.analysis { background: rgba(63,118,201,0.055); border-color: rgba(63,118,201,0.30); }
+  .zone.center   { background: rgba(74,91,208,0.055);  border-color: rgba(74,91,208,0.30); }
+  .zone.decision { background: rgba(224,122,58,0.055); border-color: rgba(224,122,58,0.32); }
+  .zone-head {
+    font-size: 12.5px; letter-spacing: 0.16em; font-weight: 800; text-transform: uppercase;
+    color: var(--ink2); text-align: center; margin: -2px auto 6px; align-self: center;
+    padding: 4px 16px; border-radius: 20px; border: 1.5px solid var(--line2);
+    background: rgba(255,255,255,0.72);
+  }
+  .zone.analysis .zone-head { color: #2f5aa8; border-color: rgba(63,118,201,0.5); }
+  .zone.decision .zone-head { color: #b0483f; border-color: rgba(224,122,58,0.55); }
+  .zone.center   .zone-head { color: #3f45b0; border-color: rgba(74,91,208,0.5); }
 
   /* flow arrow between zones */
   .flow {
@@ -214,7 +222,7 @@
     border: 1px solid var(--line);
   }
   .team.lit .team-label { color: var(--tc, var(--blue)); border-color: var(--tc, var(--blue)); }
-  .desks { display: flex; gap: 14px; align-items: flex-end; justify-content: center; }
+  .desks { display: flex; gap: 14px; align-items: flex-start; justify-content: center; }
 
   /* ---- a desk unit ---- */
   .desk {
