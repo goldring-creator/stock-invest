@@ -88,6 +88,67 @@ def init_db():
             price_usd   REAL DEFAULT 0.0,
             created_at  TEXT DEFAULT (datetime('now', 'localtime'))
         );
+
+        -- ===== 에이전트팀 신규 테이블 =====
+        CREATE TABLE IF NOT EXISTS debate_log (
+            id          INTEGER PRIMARY KEY AUTOINCREMENT,
+            run_id      TEXT NOT NULL,      -- YYYYMMDD-ticker
+            ticker      TEXT NOT NULL,
+            stage       TEXT NOT NULL,      -- research | risk
+            speaker     TEXT NOT NULL,      -- bull|bear|risky|neutral|safe|manager
+            round       INTEGER DEFAULT 1,
+            content     TEXT,
+            created_at  TEXT DEFAULT (datetime('now', 'localtime'))
+        );
+        CREATE INDEX IF NOT EXISTS idx_debate_run ON debate_log(run_id);
+
+        CREATE TABLE IF NOT EXISTS decision_report (
+            id          INTEGER PRIMARY KEY AUTOINCREMENT,
+            run_id      TEXT NOT NULL,
+            ticker      TEXT NOT NULL,
+            stage       TEXT NOT NULL,      -- analyst_*|research|trader|risk|fund_manager|approval
+            payload     TEXT,               -- JSON 전문
+            created_at  TEXT DEFAULT (datetime('now', 'localtime'))
+        );
+        CREATE INDEX IF NOT EXISTS idx_decision_run ON decision_report(run_id);
+
+        CREATE TABLE IF NOT EXISTS pipeline_event (
+            id          INTEGER PRIMARY KEY AUTOINCREMENT,
+            run_id      TEXT,
+            ticker      TEXT,
+            event_type  TEXT NOT NULL,      -- stage_start|message|decision|approval|order|error|llm_call
+            payload     TEXT,
+            created_at  TEXT DEFAULT (datetime('now', 'localtime'))
+        );
+        CREATE INDEX IF NOT EXISTS idx_event_id ON pipeline_event(id);
+
+        CREATE TABLE IF NOT EXISTS universe (
+            id                 INTEGER PRIMARY KEY AUTOINCREMENT,
+            snapshot_date      TEXT NOT NULL,
+            ticker             TEXT NOT NULL,
+            name               TEXT,
+            sector             TEXT,
+            market_cap_rank    INTEGER,     -- 1~50
+            tradable           INTEGER,     -- 1=매수가능 0=관찰만
+            limit_up_count_60d INTEGER DEFAULT 0,
+            volatility_pct     REAL,        -- 0~100 백분위
+            momentum_state     TEXT,        -- uptrend|range|downtrend
+            excluded_reason    TEXT,        -- NULL=통과
+            UNIQUE (snapshot_date, ticker)
+        );
+
+        CREATE TABLE IF NOT EXISTS position_exit_policy (
+            id             INTEGER PRIMARY KEY AUTOINCREMENT,
+            ticker         TEXT NOT NULL UNIQUE,
+            entry_date     TEXT,
+            entry_price    REAL,
+            target_pct     REAL DEFAULT 15.0,
+            stop_pct       REAL DEFAULT -8.0,
+            trailing       INTEGER DEFAULT 0,
+            trailing_high  REAL,
+            updated_at     TEXT DEFAULT (datetime('now', 'localtime')),
+            updated_reason TEXT
+        );
         """)
     # 기존 테이블에 신규 컬럼 마이그레이션 (이미 있으면 무시)
     with get_conn() as conn:
