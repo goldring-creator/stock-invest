@@ -215,13 +215,15 @@
     position: relative; display: flex; flex-direction: column; gap: 12px;
     justify-content: flex-start;
   }
-  .zone.center { justify-content: flex-start; }
+  /* center zone only contains the single trader desk — size it to its own
+     content (don't stretch to the tallest sibling zone) and center it
+     vertically against the analysis/decision columns so the flow still
+     reads naturally without a tall empty box */
+  .zone.center { justify-content: flex-start; align-self: center; }
   .zone.decision { justify-content: flex-start; gap: 10px; }
-  /* balance the pipeline visually: the single trader desk (center) and the
-     risk/fund-manager/telegram stack (decision) get a little top margin so
-     they don't feel stranded right under the header while analysis (two
-     stacked teams) fills more vertical space */
-  .zone.center .team { margin-top: 40px; }
+  /* balance the pipeline visually: the risk/fund-manager/telegram stack
+     (decision) gets a little top margin so it doesn't feel stranded right
+     under the header while analysis (two stacked teams) fills more space */
   .zone.decision .team:first-child { margin-top: 6px; }
   /* 존(팀 구역)을 배경·테두리로 뚜렷하게 구분 */
   .zone.analysis, .zone.center, .zone.decision {
@@ -280,6 +282,9 @@
   }
   .team.lit .team-label { color: var(--tc, var(--blue)); border-color: var(--tc, var(--blue)); }
   .desks { display: flex; gap: 14px; align-items: flex-start; justify-content: center; }
+  /* team hierarchy: 팀장(leader) row on top, member row below — when a team
+     has both, add a little extra breathing room between the two rows */
+  .desks + .desks { margin-top: 6px; }
 
   /* ---- a desk unit ---- */
   .desk {
@@ -837,6 +842,17 @@ window.addEventListener("load", fitFloor);
       floor.appendChild(f);
     }
   });
+
+  // teams with a leader-on-top/members-below split are taller than before —
+  // recompute the true design height from actual rendered content (instead
+  // of trusting the original 760px constant) so fitFloor()'s scale-to-fit
+  // keeps everything on one screen with no clipping or wasted space.
+  var prevHeight = floorScaleEl.style.height;
+  floorScaleEl.style.height = "auto";
+  var neededH = Math.ceil(floorScaleEl.getBoundingClientRect().height);
+  DESIGN_H = Math.max(DESIGN_H, neededH);
+  floorScaleEl.style.height = DESIGN_H + "px";
+
   fitFloor();
 })();
 
@@ -849,9 +865,29 @@ function buildTeam(team) {
   var lbl = document.createElement("div");
   lbl.className = "team-label"; lbl.textContent = team.label;
   t.appendChild(lbl);
-  var row = document.createElement("div"); row.className = "desks";
-  team.desks.forEach(function (d) { DESK_TEAM[d.id] = team.stage; row.appendChild(buildDesk(d)); });
-  t.appendChild(row);
+
+  // teams with a 팀장(leader) desk AND other members: leader centered on a
+  // top row, members in a row below (pure DOM position — ids/registry
+  // untouched, so flyPacket/speakerToDesk/ANALYST_DESK still resolve).
+  var leader = null, members = [];
+  team.desks.forEach(function (d) {
+    if (d.mgr && !leader) leader = d; else members.push(d);
+  });
+
+  if (leader && members.length) {
+    var leadRow = document.createElement("div"); leadRow.className = "desks";
+    DESK_TEAM[leader.id] = team.stage;
+    leadRow.appendChild(buildDesk(leader));
+    t.appendChild(leadRow);
+
+    var memberRow = document.createElement("div"); memberRow.className = "desks";
+    members.forEach(function (d) { DESK_TEAM[d.id] = team.stage; memberRow.appendChild(buildDesk(d)); });
+    t.appendChild(memberRow);
+  } else {
+    var row = document.createElement("div"); row.className = "desks";
+    team.desks.forEach(function (d) { DESK_TEAM[d.id] = team.stage; row.appendChild(buildDesk(d)); });
+    t.appendChild(row);
+  }
   return t;
 }
 
