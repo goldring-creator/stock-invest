@@ -3,584 +3,914 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>에이전트팀 실시간 대시보드</title>
+<title>관제실 · 에이전트 트레이딩 파이프라인</title>
 <style>
   :root {
-    --cream: #f5f1e8;
-    --ink: #1a1a1a;
-    --up: #1a7f37;
-    --down: #c9302c;
-    --amber: #b8860b;
-    --border: #1a1a1a;
-    --card-bg: #fffdf8;
-    --muted: #6b6558;
+    --bg: #05070e;
+    --bg2: #080c18;
+    --panel: #0a1122;
+    --panel2: #0d1630;
+    --grid: #12203f;
+    --line: #1b2b52;
+    --ink: #dfeaff;
+    --muted: #6d80ad;
+    --neon: #45e6ff;
+    --green: #2fffa8;
+    --red: #ff4d6d;
+    --amber: #ffd166;
+    --purple: #b58cff;
+    --gold: #ffcf5c;
   }
   * { box-sizing: border-box; }
   html, body {
     margin: 0; padding: 0;
-    background: var(--cream);
+    background:
+      radial-gradient(1200px 600px at 50% -10%, #0c1530 0%, var(--bg) 60%),
+      var(--bg);
     color: var(--ink);
     font-family: "SF Mono", "Menlo", "Consolas", "Courier New", monospace;
+    overflow-x: hidden;
+    -webkit-font-smoothing: antialiased;
   }
-  body { padding-bottom: 40px; }
-  .wrap {
-    max-width: 1100px;
-    margin: 0 auto;
-    padding: 0 16px;
+  body { min-height: 100vh; display: flex; flex-direction: column; }
+
+  /* scanline + vignette overlay */
+  body::after {
+    content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 200;
+    background:
+      repeating-linear-gradient(0deg, rgba(0,0,0,0.0) 0px, rgba(0,0,0,0.16) 2px, rgba(0,0,0,0.0) 3px);
+    mix-blend-mode: overlay; opacity: 0.5;
   }
 
-  /* ---- Section 1: ticker bar ---- */
-  .ticker-bar {
-    background: var(--ink);
-    color: var(--cream);
-    display: flex;
-    align-items: center;
-    height: 40px;
-    overflow: hidden;
-    position: sticky;
-    top: 0;
-    z-index: 50;
-    border-bottom: 1px solid var(--border);
-  }
-  .live-badge {
-    flex: 0 0 auto;
-    background: var(--down);
-    color: #fff;
-    font-size: 11px;
-    font-weight: 700;
-    letter-spacing: 0.05em;
-    padding: 4px 10px;
-    margin-left: 12px;
-    border-radius: 3px;
-    display: flex;
-    align-items: center;
-    gap: 5px;
-  }
-  .live-dot {
-    width: 6px; height: 6px; border-radius: 50%;
-    background: #fff;
-    animation: pulse 1.2s infinite;
-  }
-  @keyframes pulse {
-    0%, 100% { opacity: 1; }
-    50% { opacity: 0.25; }
-  }
-  .ticker-track {
-    display: flex;
-    gap: 28px;
-    white-space: nowrap;
-    overflow-x: auto;
-    padding: 0 16px;
-    scrollbar-width: none;
-  }
-  .ticker-track::-webkit-scrollbar { display: none; }
-  .ticker-item {
-    font-size: 12px;
-    display: flex;
-    gap: 6px;
-    align-items: baseline;
-  }
-  .ticker-item .name { color: #cfcabd; }
-  .ticker-item .price { font-weight: 700; }
-
-  /* ---- top header ---- */
-  header.title-row {
-    display: flex;
-    justify-content: space-between;
-    align-items: baseline;
-    padding: 20px 0 14px;
-    border-bottom: 2px solid var(--border);
-  }
-  header.title-row h1 {
-    font-size: 18px;
-    letter-spacing: 0.02em;
-    margin: 0;
-  }
-  header.title-row .clock {
-    font-size: 12px;
-    color: var(--muted);
-  }
-
-  /* ---- generic card ---- */
-  .card {
-    background: var(--card-bg);
-    border: 1px solid var(--border);
-    border-radius: 4px;
-  }
-  .section-label {
-    font-size: 11px;
-    letter-spacing: 0.12em;
-    text-transform: uppercase;
-    color: var(--muted);
-    margin: 24px 0 8px;
-  }
-
-  /* ---- Section 2: status cards ---- */
-  .status-grid {
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 12px;
-  }
-  .status-card {
-    padding: 14px 16px;
-  }
-  .status-card .label {
-    font-size: 11px;
-    color: var(--muted);
-    text-transform: uppercase;
-    letter-spacing: 0.06em;
-  }
-  .status-card .value {
-    font-size: 22px;
-    font-weight: 700;
-    margin-top: 4px;
-  }
-  .status-card .sub {
-    font-size: 11px;
-    color: var(--muted);
-    margin-top: 2px;
-  }
-  .pnl-up { color: var(--up); }
-  .pnl-down { color: var(--down); }
-
-  /* ---- Section 3: execution cycle bar ---- */
-  .cycle-bar {
-    display: grid;
-    grid-template-columns: repeat(5, 1fr);
-    gap: 8px;
-  }
-  .cycle-stage {
-    border: 1px solid var(--border);
-    border-radius: 4px;
-    background: var(--card-bg);
-    text-align: center;
-    padding: 10px 4px;
-    font-size: 12px;
-    font-weight: 600;
+  /* ============ TOP : LED DOT-MATRIX BOARD ============ */
+  .board {
+    margin: 12px 14px 6px;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    background:
+      radial-gradient(600px 200px at 15% 0%, rgba(69,230,255,0.08), transparent 70%),
+      linear-gradient(180deg, #0a1226, #070b18);
+    box-shadow: 0 0 0 1px rgba(69,230,255,0.06), 0 18px 50px rgba(0,0,0,0.55) inset,
+      0 0 40px rgba(20,40,90,0.4);
     position: relative;
-    transition: background 0.3s, color 0.3s;
+    overflow: hidden;
   }
-  .cycle-stage .num {
-    display: block;
-    font-size: 15px;
-    margin-bottom: 2px;
+  /* dot-matrix grid texture on board */
+  .board::before {
+    content: ""; position: absolute; inset: 0;
+    background-image: radial-gradient(rgba(120,160,255,0.06) 1px, transparent 1.4px);
+    background-size: 6px 6px; pointer-events: none;
   }
-  .cycle-stage.active {
-    background: #f4c430;
-    color: var(--ink);
-    box-shadow: 0 0 0 2px var(--ink) inset;
+  .board-top {
+    display: flex; align-items: center; gap: 14px;
+    padding: 12px 16px; border-bottom: 1px solid var(--line);
+    flex-wrap: wrap; position: relative;
   }
-  .cycle-stage.done {
-    background: var(--up);
-    color: #fff;
+  .live {
+    display: inline-flex; align-items: center; gap: 7px;
+    background: rgba(255,77,109,0.12); color: var(--red);
+    border: 1px solid rgba(255,77,109,0.5);
+    padding: 4px 10px; border-radius: 20px;
+    font-size: 11px; font-weight: 700; letter-spacing: 0.14em;
+    text-shadow: 0 0 8px rgba(255,77,109,0.8);
+  }
+  .live .dot {
+    width: 7px; height: 7px; border-radius: 50%; background: var(--red);
+    box-shadow: 0 0 10px var(--red); animation: pulse 1.15s infinite;
+  }
+  @keyframes pulse { 0%,100%{opacity:1;transform:scale(1);} 50%{opacity:.25;transform:scale(.6);} }
+
+  .board-title { font-size: 12px; letter-spacing: 0.2em; color: var(--muted); text-transform: uppercase; }
+  .stage-now {
+    margin-left: auto; display: flex; align-items: baseline; gap: 12px;
+  }
+  .stage-now .lbl { font-size: 10px; color: var(--muted); letter-spacing: 0.16em; }
+  .dm {
+    font-weight: 700; letter-spacing: 0.06em;
+    text-shadow: 0 0 6px currentColor, 0 0 16px currentColor;
+  }
+  .stage-name { font-size: 18px; color: var(--amber); }
+  .runid { font-size: 11px; color: var(--neon); letter-spacing: 0.08em; opacity: 0.85; }
+  .clock { font-size: 11px; color: var(--muted); }
+
+  /* stat tiles */
+  .stats {
+    display: grid; grid-template-columns: repeat(4, 1fr); gap: 1px;
+    background: var(--line); position: relative;
+  }
+  .stat {
+    background: linear-gradient(180deg, #0a1122, #070c18);
+    padding: 12px 16px; position: relative;
+  }
+  .stat .k { font-size: 10px; color: var(--muted); letter-spacing: 0.14em; text-transform: uppercase; }
+  .stat .v { font-size: 26px; margin-top: 4px; line-height: 1; }
+  .stat .s { font-size: 10.5px; color: var(--muted); margin-top: 5px; }
+  .v.green { color: var(--green); }
+  .v.neon { color: var(--neon); }
+  .v.amber { color: var(--amber); }
+  .v.gold  { color: var(--gold); }
+
+  /* ticker strip */
+  .tickers {
+    display: flex; gap: 0; overflow: hidden; position: relative;
+    border-top: 1px solid var(--line); background: #060a15;
+    height: 30px; align-items: center;
+  }
+  .tick-track { display: flex; gap: 26px; white-space: nowrap; padding-left: 100%;
+    animation: marquee 28s linear infinite; }
+  .tickers:hover .tick-track { animation-play-state: paused; }
+  @keyframes marquee { from{transform:translateX(0);} to{transform:translateX(-100%);} }
+  .tick { font-size: 11.5px; display: inline-flex; gap: 6px; align-items: baseline; }
+  .tick .t { color: var(--muted); }
+  .tick .p { color: var(--ink); font-weight: 700; }
+  .tick .d { font-weight: 700; }
+  .tick .d.up { color: var(--green); text-shadow: 0 0 8px rgba(47,255,168,0.6); }
+  .tick .d.dn { color: var(--red); text-shadow: 0 0 8px rgba(255,77,109,0.6); }
+
+  /* ============ MIDDLE : PIXEL OFFICE FLOOR ============ */
+  .floor-wrap { flex: 1; margin: 4px 14px 0; min-height: 0; }
+  .floor {
+    overflow-x: auto; overflow-y: hidden; padding: 8px 4px 18px;
+    scrollbar-width: thin; scrollbar-color: var(--line) transparent;
+  }
+  .floor::-webkit-scrollbar { height: 8px; }
+  .floor::-webkit-scrollbar-thumb { background: var(--line); border-radius: 4px; }
+  .floor-inner {
+    position: relative; display: flex; align-items: flex-end; gap: 0;
+    min-width: 1120px; padding: 22px 10px 8px;
+    background:
+      linear-gradient(180deg, transparent, rgba(10,20,45,0.35)),
+      repeating-linear-gradient(90deg, transparent 0 39px, rgba(30,50,95,0.18) 39px 40px),
+      repeating-linear-gradient(0deg, transparent 0 39px, rgba(30,50,95,0.14) 39px 40px);
+    border: 1px solid var(--line); border-radius: 12px;
   }
 
-  /* ---- Section 4: debate stream ---- */
-  .debate-panel {
-    height: 360px;
-    overflow-y: auto;
-    padding: 14px;
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
+  .team {
+    display: flex; flex-direction: column; align-items: center; gap: 8px;
+    padding: 10px 12px 4px; border-radius: 12px; position: relative;
+    border: 1px dashed transparent;
   }
+  .team.lit { border-color: rgba(69,230,255,0.35); background: rgba(69,230,255,0.03); }
+  .team-label {
+    font-size: 10.5px; letter-spacing: 0.14em; color: var(--muted);
+    text-transform: uppercase; margin-bottom: 2px; white-space: nowrap;
+  }
+  .team.lit .team-label { color: var(--neon); text-shadow: 0 0 8px rgba(69,230,255,0.5); }
+  .desks { display: flex; gap: 10px; align-items: flex-end; }
+
+  /* connector between teams */
+  .conn {
+    width: 34px; height: 2px; align-self: center; margin: 0 -2px 34px;
+    background: repeating-linear-gradient(90deg, var(--line) 0 6px, transparent 6px 11px);
+    position: relative; flex: 0 0 auto;
+  }
+  .conn::after {
+    content: "▸"; position: absolute; right: -4px; top: -9px;
+    color: var(--line); font-size: 12px;
+  }
+
+  /* ---- a desk unit ---- */
+  .desk {
+    width: 78px; display: flex; flex-direction: column; align-items: center;
+    position: relative; padding-top: 46px;
+  }
+  .desk.mgr { width: 84px; }
+
   .bubble {
-    max-width: 78%;
-    padding: 8px 12px;
-    border: 1px solid var(--border);
-    border-radius: 10px;
-    font-size: 12.5px;
-    line-height: 1.5;
-    background: #fff;
-    animation: fadein 0.25s ease-out;
+    position: absolute; bottom: 100%; left: 50%; transform: translate(-50%, 6px);
+    width: 138px; max-width: 138px; margin-bottom: 6px;
+    background: #0b1428; border: 1px solid var(--line);
+    border-radius: 8px; padding: 7px 9px;
+    font-size: 10.5px; line-height: 1.42; color: var(--ink);
+    box-shadow: 0 8px 22px rgba(0,0,0,0.6);
+    opacity: 0; pointer-events: none; transition: opacity .25s, transform .25s;
+    z-index: 20; text-align: left;
   }
-  @keyframes fadein {
-    from { opacity: 0; transform: translateY(4px); }
-    to { opacity: 1; transform: translateY(0); }
+  .desk .bubble.show { opacity: 1; transform: translate(-50%, 0); }
+  .bubble::after {
+    content: ""; position: absolute; top: 100%; left: 50%; transform: translateX(-50%);
+    border: 6px solid transparent; border-top-color: var(--line);
   }
-  .bubble .meta {
-    font-size: 10.5px;
-    color: var(--muted);
-    margin-bottom: 3px;
-    display: flex;
-    gap: 6px;
-    align-items: center;
+  .bubble .caret { display: inline-block; width: 6px; color: var(--neon); animation: blink .8s steps(1) infinite; }
+  @keyframes blink { 50% { opacity: 0; } }
+
+  /* pixel character */
+  .char { position: relative; width: 42px; height: 44px; display: flex; align-items: flex-end; justify-content: center; }
+  .sprite { width: 38px; height: auto; filter: drop-shadow(0 2px 0 rgba(0,0,0,0.5)); }
+  .desk.active .sprite { animation: bob 0.5s ease-in-out infinite alternate; }
+  @keyframes bob { from { transform: translateY(0); } to { transform: translateY(-2px); } }
+  .arm { transform-box: fill-box; transform-origin: top center; }
+  .desk.active .arm-l { animation: type 0.22s ease-in-out infinite alternate; }
+  .desk.active .arm-r { animation: type 0.22s ease-in-out infinite alternate-reverse; }
+  @keyframes type { from { transform: translateY(0); } to { transform: translateY(1.4px); } }
+
+  /* desk table + monitor */
+  .table {
+    width: 66px; height: 26px; margin-top: -6px; position: relative;
+    background: linear-gradient(180deg, #16223f, #0c1424);
+    border: 1px solid var(--line); border-radius: 5px 5px 3px 3px;
+    box-shadow: 0 4px 10px rgba(0,0,0,0.5);
   }
-  .bubble.bull, .bubble.risky { align-self: flex-start; border-color: var(--up); }
-  .bubble.bear, .bubble.safe { align-self: flex-end; border-color: var(--down); }
-  .bubble.neutral { align-self: center; border-color: var(--amber); }
-  .bubble.manager {
-    align-self: center;
-    background: var(--ink);
-    color: var(--cream);
-    border-color: var(--ink);
-    max-width: 90%;
-    font-weight: 600;
+  .monitor {
+    position: absolute; top: -12px; left: 50%; transform: translateX(-50%);
+    width: 26px; height: 16px; border-radius: 3px;
+    background: #060a14; border: 1px solid #22324f;
+    display: flex; align-items: center; justify-content: center;
+    overflow: hidden;
   }
-  .bubble.manager .meta { color: #cfcabd; }
-  .icon { font-size: 14px; }
-  .empty-hint {
-    color: var(--muted);
-    font-size: 12px;
-    text-align: center;
-    margin-top: 40px;
+  .monitor::before {
+    content: ""; width: 80%; height: 60%;
+    background: repeating-linear-gradient(0deg, #14304d 0 2px, transparent 2px 4px);
+    opacity: 0.5;
+  }
+  .desk.active .monitor {
+    border-color: var(--neon);
+    box-shadow: 0 0 10px rgba(69,230,255,0.7), 0 0 3px rgba(69,230,255,0.9) inset;
+    background: #052033;
+  }
+  .desk.active .monitor::before { background: repeating-linear-gradient(0deg, #2fe0ff 0 2px, transparent 2px 4px); opacity: 0.85; animation: scan .6s linear infinite; }
+  @keyframes scan { from { transform: translateY(-2px);} to { transform: translateY(2px);} }
+  .desk.err .monitor { border-color: var(--red); box-shadow: 0 0 12px rgba(255,77,109,0.8); animation: errflash .3s 3; }
+  @keyframes errflash { 50% { background: #3a0b16; } }
+
+  /* nameplate */
+  .plate {
+    margin-top: 7px; font-size: 9.5px; letter-spacing: 0.03em;
+    color: var(--muted); text-align: center; white-space: nowrap;
+    padding: 2px 6px; border-radius: 10px; border: 1px solid transparent;
+    display: flex; flex-direction: column; align-items: center; gap: 2px;
+  }
+  .desk.active .plate { color: var(--ink); border-color: var(--line); background: rgba(69,230,255,0.06); }
+  .desk.mgr .plate { color: var(--gold); }
+  .desk.mgr.active .plate { border-color: rgba(255,207,92,0.5); background: rgba(255,207,92,0.08); }
+
+  /* result chip on desk */
+  .chip {
+    font-size: 9px; font-weight: 700; letter-spacing: 0.04em;
+    padding: 1px 6px; border-radius: 8px; opacity: 0;
+    transform: translateY(3px); transition: opacity .3s, transform .3s;
+    border: 1px solid currentColor; white-space: nowrap;
+  }
+  .chip.show { opacity: 1; transform: translateY(0); }
+  .chip.pos { color: var(--green); }
+  .chip.neg { color: var(--red); }
+  .chip.neu { color: var(--amber); }
+
+  /* approval terminal */
+  .desk.terminal { width: 96px; }
+  .term-screen {
+    width: 70px; height: 74px; border-radius: 10px; margin-top: -2px;
+    background: linear-gradient(180deg, #0a1526, #060b16);
+    border: 1px solid var(--line); position: relative; overflow: hidden;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 4px; box-shadow: 0 6px 16px rgba(0,0,0,0.6);
+  }
+  .term-screen .ic { font-size: 24px; filter: grayscale(0.4); }
+  .term-msg { font-size: 8.5px; color: var(--muted); text-align: center; padding: 0 4px; line-height: 1.3; }
+  .desk.terminal.active .term-screen {
+    border-color: var(--green);
+    box-shadow: 0 0 16px rgba(47,255,168,0.55), 0 0 4px rgba(47,255,168,0.8) inset;
+  }
+  .desk.terminal.active .term-screen .ic { filter: none; animation: bob 0.6s ease-in-out infinite alternate; }
+  .desk.terminal.active .term-msg { color: var(--green); text-shadow: 0 0 6px rgba(47,255,168,0.5); }
+
+  /* flying data packet */
+  .packet-layer { position: absolute; inset: 0; pointer-events: none; z-index: 40; }
+  .packet {
+    position: absolute; top: 0; left: 0; width: 22px; height: 16px;
+    transform: translate(-999px, -999px);
+    transition: transform 0.78s cubic-bezier(.5,-0.2,.35,1.2);
+    will-change: transform;
+  }
+  .packet .doc {
+    width: 22px; height: 16px; border-radius: 3px; position: relative;
+    background: linear-gradient(180deg, #eaf7ff, #9fd8ff);
+    box-shadow: 0 0 12px rgba(69,230,255,0.95), 0 0 26px rgba(69,230,255,0.6);
+    border: 1px solid #cfeeff;
+  }
+  .packet .doc::before {
+    content: ""; position: absolute; top: 3px; left: 3px; right: 3px; height: 2px;
+    background: #3a6ea5; box-shadow: 0 4px 0 #3a6ea5, 0 8px 0 #3a6ea5;
+  }
+  .packet .trail {
+    position: absolute; top: 50%; left: 50%; width: 40px; height: 3px;
+    transform: translate(-100%, -50%);
+    background: linear-gradient(90deg, transparent, rgba(69,230,255,0.7));
+    filter: blur(1px);
   }
 
-  /* ---- Section 5: decision card ---- */
-  .decision-card {
-    padding: 16px;
-    display: none;
+  /* ============ BOTTOM BAR ============ */
+  .bar {
+    display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+    margin: 6px 14px 12px; padding: 10px 14px;
+    border: 1px solid var(--line); border-radius: 10px;
+    background: linear-gradient(180deg, #0a1226, #070b16);
   }
-  .decision-card.show { display: block; }
-  .decision-head {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 8px;
-  }
-  .decision-action {
-    font-size: 26px;
-    font-weight: 800;
-    letter-spacing: 0.03em;
-    padding: 2px 14px;
-    border-radius: 4px;
-    border: 2px solid var(--border);
-  }
-  .decision-action.BUY { color: var(--up); border-color: var(--up); }
-  .decision-action.SELL { color: var(--down); border-color: var(--down); }
-  .decision-action.HOLD { color: var(--muted); border-color: var(--muted); }
-  .decision-ticker {
-    font-size: 15px;
-    font-weight: 700;
-  }
-  .decision-body {
-    margin-top: 10px;
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-    gap: 10px;
-    font-size: 12.5px;
-  }
-  .decision-body .k { color: var(--muted); font-size: 10.5px; text-transform: uppercase; }
-  .decision-body .v { font-weight: 600; margin-top: 2px; }
-  .veto-flag {
-    margin-top: 10px;
-    background: var(--down);
-    color: #fff;
-    font-size: 12px;
-    padding: 6px 10px;
-    border-radius: 4px;
-    font-weight: 600;
-  }
-  .constraints {
-    margin-top: 8px;
-    font-size: 11.5px;
-    color: var(--muted);
-  }
-  .constraints span {
-    display: inline-block;
-    border: 1px solid var(--muted);
-    border-radius: 10px;
-    padding: 2px 8px;
-    margin: 2px 4px 2px 0;
-  }
-
-  /* ---- Section 6: replay bar ---- */
-  .replay-bar {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    padding: 12px 14px;
-    flex-wrap: wrap;
-  }
+  .bar .grp { display: flex; align-items: center; gap: 8px; }
+  .bar label { font-size: 10.5px; color: var(--muted); letter-spacing: 0.1em; }
   select, button {
-    font-family: inherit;
-    font-size: 12.5px;
-    padding: 6px 10px;
-    border: 1px solid var(--border);
-    border-radius: 4px;
-    background: #fff;
-    color: var(--ink);
+    font-family: inherit; font-size: 12px; padding: 7px 12px;
+    border: 1px solid var(--line); border-radius: 8px;
+    background: #0c1630; color: var(--ink);
   }
-  button {
-    background: var(--ink);
-    color: var(--cream);
-    cursor: pointer;
-    font-weight: 700;
-    letter-spacing: 0.03em;
+  button { cursor: pointer; font-weight: 700; letter-spacing: 0.05em; }
+  #replayBtn {
+    background: linear-gradient(180deg, #1a3d66, #10233f);
+    border-color: var(--neon); color: var(--neon);
+    text-shadow: 0 0 8px rgba(69,230,255,0.6);
   }
-  button:hover { opacity: 0.85; }
-  button:disabled { opacity: 0.4; cursor: not-allowed; }
-  .replay-status {
-    font-size: 11.5px;
-    color: var(--muted);
+  #replayBtn:hover { box-shadow: 0 0 14px rgba(69,230,255,0.4); }
+  button:disabled { opacity: 0.4; cursor: not-allowed; box-shadow: none; }
+  .toggle {
+    display: inline-flex; align-items: center; gap: 8px; cursor: pointer;
+    font-size: 11px; color: var(--muted); letter-spacing: 0.06em;
+    padding: 6px 10px; border: 1px solid var(--line); border-radius: 20px;
   }
-  .replay-status.active { color: var(--down); font-weight: 700; }
+  .toggle .sw { width: 30px; height: 16px; border-radius: 10px; background: #16233f; position: relative; transition: background .2s; }
+  .toggle .sw::after { content:""; position:absolute; top:2px; left:2px; width:12px; height:12px; border-radius:50%; background: var(--muted); transition: transform .2s, background .2s; }
+  .toggle.on { color: var(--red); border-color: rgba(255,77,109,0.5); }
+  .toggle.on .sw { background: rgba(255,77,109,0.35); }
+  .toggle.on .sw::after { transform: translateX(14px); background: var(--red); box-shadow: 0 0 8px var(--red); }
+  .bar .status { margin-left: auto; font-size: 10.5px; color: var(--muted); letter-spacing: 0.06em; }
+  .bar .status.play { color: var(--neon); }
 
-  footer {
-    text-align: center;
-    color: var(--muted);
-    font-size: 10.5px;
-    margin-top: 30px;
-  }
-
-  @media (max-width: 640px) {
-    .status-grid { grid-template-columns: 1fr; }
-    .cycle-bar { grid-template-columns: repeat(5, 1fr); font-size: 10px; }
-    .cycle-stage .num { font-size: 12px; }
+  @media (max-width: 720px) {
+    .stats { grid-template-columns: repeat(2, 1fr); }
+    .stage-now { margin-left: 0; }
   }
 </style>
 </head>
 <body>
 
-<div class="ticker-bar">
-  <div class="live-badge"><span class="live-dot"></span>LIVE</div>
-  <div class="ticker-track" id="tickerTrack">
-    <div class="ticker-item"><span class="name">데이터 대기중...</span></div>
+<!-- ============ LED DOT-MATRIX STATUS BOARD ============ -->
+<div class="board">
+  <div class="board-top">
+    <span class="live"><span class="dot"></span>LIVE</span>
+    <span class="board-title">Mission Control · 에이전트 파이프라인</span>
+    <div class="stage-now">
+      <span class="lbl">현재 단계</span>
+      <span class="dm stage-name" id="stageName">대기</span>
+      <span class="dm runid" id="runId">—</span>
+      <span class="clock" id="clock">--:--:--</span>
+    </div>
+  </div>
+
+  <div class="stats">
+    <div class="stat">
+      <div class="k">계좌 평가액</div>
+      <div class="v dm green" id="statEval" data-val="0">0</div>
+      <div class="s" id="statCash">현금 —</div>
+    </div>
+    <div class="stat">
+      <div class="k">현금 가용</div>
+      <div class="v dm neon" id="statCashV" data-val="0">0</div>
+      <div class="s">주문 가능 잔고</div>
+    </div>
+    <div class="stat">
+      <div class="k">오늘 결정</div>
+      <div class="v dm amber" id="statDec" data-val="0">0</div>
+      <div class="s">펀드매니저 승인 건수</div>
+    </div>
+    <div class="stat">
+      <div class="k">LLM 호출</div>
+      <div class="v dm gold" id="statLlm" data-val="0">0</div>
+      <div class="s">일일 상한 200회</div>
+    </div>
+  </div>
+
+  <div class="tickers">
+    <div class="tick-track" id="tickTrack"><span class="tick"><span class="t">데이터 대기중</span></span></div>
   </div>
 </div>
 
-<div class="wrap">
-  <header class="title-row">
-    <h1>에이전트팀 · 실시간 트레이딩 대시보드</h1>
-    <div class="clock" id="clock">--:--:--</div>
-  </header>
-
-  <div class="section-label">계좌 · 오늘 활동</div>
-  <div class="status-grid">
-    <div class="card status-card">
-      <div class="label">계좌 평가액</div>
-      <div class="value" id="statEval">-</div>
-      <div class="sub" id="statCash">현금 -</div>
-    </div>
-    <div class="card status-card">
-      <div class="label">오늘 결정 수</div>
-      <div class="value" id="statDecisions">0</div>
-      <div class="sub">fund_manager 결정 이벤트</div>
-    </div>
-    <div class="card status-card">
-      <div class="label">LLM 호출 수</div>
-      <div class="value" id="statLlm">0</div>
-      <div class="sub">일일 상한 200회</div>
+<!-- ============ PIXEL OFFICE FLOOR ============ -->
+<div class="floor-wrap">
+  <div class="floor">
+    <div class="floor-inner" id="floor">
+      <div class="packet-layer" id="packetLayer"></div>
+      <!-- teams injected here -->
     </div>
   </div>
+</div>
 
-  <div class="section-label">실행 사이클</div>
-  <div class="cycle-bar" id="cycleBar">
-    <div class="cycle-stage" data-stage="analysts"><span class="num">Ⅰ</span>애널리스트</div>
-    <div class="cycle-stage" data-stage="research"><span class="num">Ⅱ</span>토론</div>
-    <div class="cycle-stage" data-stage="trader"><span class="num">Ⅲ</span>트레이더</div>
-    <div class="cycle-stage" data-stage="risk"><span class="num">Ⅳ</span>리스크</div>
-    <div class="cycle-stage" data-stage="fund_manager"><span class="num">Ⅴ</span>승인</div>
-  </div>
-
-  <div class="section-label">토론 스트림</div>
-  <div class="card debate-panel" id="debatePanel">
-    <div class="empty-hint" id="debateEmptyHint">토론 메시지 대기중...</div>
-  </div>
-
-  <div class="section-label">최종 결정</div>
-  <div class="card decision-card" id="decisionCard">
-    <div class="decision-head">
-      <div><span class="decision-ticker" id="decTicker">-</span></div>
-      <div class="decision-action" id="decAction">-</div>
-    </div>
-    <div class="decision-body">
-      <div><div class="k">수량</div><div class="v" id="decQty">-</div></div>
-      <div><div class="k">거부권</div><div class="v" id="decVeto">-</div></div>
-      <div><div class="k">시각</div><div class="v" id="decTime">-</div></div>
-    </div>
-    <div class="veto-flag" id="vetoFlag" style="display:none;"></div>
-    <div class="constraints" id="decConstraints"></div>
-  </div>
-
-  <div class="section-label">리플레이</div>
-  <div class="card replay-bar">
+<!-- ============ REPLAY BAR ============ -->
+<div class="bar">
+  <div class="grp">
+    <label>RUN</label>
     <select id="runSelect"><option value="">run 선택...</option></select>
-    <button id="replayBtn">재생</button>
-    <span class="replay-status" id="replayStatus">라이브 폴링 중</span>
+    <button id="replayBtn">▶ 재생</button>
   </div>
-
-  <footer>pipeline_event 폴링 · 1초 간격 · 읽기 전용</footer>
+  <div class="toggle on" id="liveToggle" title="라이브 폴링 켜기/끄기">
+    <span class="sw"></span><span id="liveLbl">LIVE 폴링 ON</span>
+  </div>
+  <span class="status" id="status">라이브 폴링 중 · 1초 간격</span>
 </div>
 
 <script>
-  const SPEAKER_ICON = {
-    bull: "🐂", bear: "🐻", risky: "⚡", neutral: "⚖️", safe: "🛡️", manager: "👔"
-  };
-  const SPEAKER_LABEL = {
-    bull: "Bull", bear: "Bear", risky: "공격형", neutral: "중립형",
-    safe: "보수형", manager: "매니저"
-  };
-  const STAGE_ORDER = ["analysts", "research", "trader", "risk", "fund_manager"];
+"use strict";
 
-  let lastId = 0;
-  let replayMode = false;
-  let counters = { llm: 0, decisions: 0 };
+/* ---------- pixel character sprite ---------- */
+function sprite(hair, shirt) {
+  var skin = "#f2c8a0";
+  return '<svg class="sprite" viewBox="0 0 16 18" shape-rendering="crispEdges" aria-hidden="true">'
+    + '<rect x="4" y="1" width="8" height="3" fill="'+hair+'"/>'
+    + '<rect x="3" y="2" width="1" height="4" fill="'+hair+'"/>'
+    + '<rect x="12" y="2" width="1" height="4" fill="'+hair+'"/>'
+    + '<rect x="4" y="4" width="8" height="4" fill="'+skin+'"/>'
+    + '<rect x="6" y="5" width="1" height="2" fill="#12141f"/>'
+    + '<rect x="9" y="5" width="1" height="2" fill="#12141f"/>'
+    + '<rect x="6" y="7" width="4" height="1" fill="'+skin+'"/>'
+    + '<rect x="3" y="8" width="10" height="7" fill="'+shirt+'"/>'
+    + '<rect x="7" y="9" width="2" height="5" fill="rgba(255,255,255,0.14)"/>'
+    + '<rect class="arm arm-l" x="2" y="9" width="2" height="4" fill="'+shirt+'"/>'
+    + '<rect class="arm arm-r" x="12" y="9" width="2" height="4" fill="'+shirt+'"/>'
+    + '<rect x="2" y="12" width="2" height="1" fill="'+skin+'"/>'
+    + '<rect x="12" y="12" width="2" height="1" fill="'+skin+'"/>'
+    + '</svg>';
+}
 
-  const debatePanel = document.getElementById("debatePanel");
-  const debateEmptyHint = document.getElementById("debateEmptyHint");
-  const cycleBar = document.getElementById("cycleBar");
-  const runSelect = document.getElementById("runSelect");
-  const replayBtn = document.getElementById("replayBtn");
-  const replayStatus = document.getElementById("replayStatus");
+/* ---------- desk registry (single source of truth) ---------- */
+var TEAMS = [
+  { label: "애널리스트팀", stage: "analysts", desks: [
+      { id: "analyst-fundamental", name: "펀더멘털", hair: "#3f6fd6", shirt: "#2b5cc4" },
+      { id: "analyst-sentiment",   name: "센티먼트", hair: "#7a4bd0", shirt: "#6a3fc0" },
+      { id: "analyst-news",        name: "뉴스",     hair: "#b8862b", shirt: "#c47a1a" },
+      { id: "analyst-technical",   name: "테크니컬", hair: "#2b8f6a", shirt: "#1f8f5f" },
+      { id: "analyst-mgr", name: "팀장", mgr: true, hair: "#7a6a3a", shirt: "#b98a2a" }
+  ]},
+  { label: "리서치팀", stage: "research", desks: [
+      { id: "bull", name: "Bull 🐂", hair: "#2b8f6a", shirt: "#1f9f5f" },
+      { id: "bear", name: "Bear 🐻", hair: "#7a3a2a", shirt: "#c04a4a" },
+      { id: "research-mgr", name: "리서치 팀장", mgr: true, hair: "#7a6a3a", shirt: "#b98a2a" }
+  ]},
+  { label: "트레이더", stage: "trader", desks: [
+      { id: "trader", name: "트레이더", hair: "#333a52", shirt: "#3a70d0" }
+  ]},
+  { label: "리스크팀", stage: "risk", desks: [
+      { id: "risky",   name: "공격형", hair: "#7a3a2a", shirt: "#e05a3a" },
+      { id: "neutral", name: "중립형", hair: "#5a5a5a", shirt: "#c9a23a" },
+      { id: "safe",    name: "보수형", hair: "#2b4f8f", shirt: "#2f6fb0" },
+      { id: "risk-mgr", name: "리스크 팀장", mgr: true, hair: "#7a6a3a", shirt: "#b98a2a" }
+  ]},
+  { label: "펀드매니저", stage: "fund_manager", desks: [
+      { id: "fund-mgr", name: "펀드매니저", mgr: true, hair: "#3a3a4a", shirt: "#5a3ac0" }
+  ]},
+  { label: "승인", stage: "approval", desks: [
+      { id: "approval", name: "텔레그램", terminal: true }
+  ]}
+];
 
-  function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
+/* stage -> desk ids to light up */
+var STAGE_DESKS = {
+  analysts: ["analyst-fundamental","analyst-sentiment","analyst-news","analyst-technical","analyst-mgr"],
+  research: ["bull","bear","research-mgr"],
+  trader:   ["trader"],
+  risk:     ["risky","neutral","safe","risk-mgr"],
+  fund_manager: ["fund-mgr"]
+};
+/* stage -> single anchor desk used as packet endpoint */
+var STAGE_ANCHOR = {
+  analysts: "analyst-mgr", research: "research-mgr", trader: "trader",
+  risk: "risk-mgr", fund_manager: "fund-mgr", approval: "approval"
+};
+var STAGE_ORDER = ["analysts","research","trader","risk","fund_manager"];
+var STAGE_LABEL = {
+  analysts: "애널리스트 분석", research: "리서치 토론", trader: "트레이더 판단",
+  risk: "리스크 심의", fund_manager: "펀드매니저 승인"
+};
+/* analyst decision stage -> desk */
+var ANALYST_DESK = {
+  analyst_fundamental: "analyst-fundamental",
+  analyst_sentiment:   "analyst-sentiment",
+  analyst_news:        "analyst-news",
+  analyst_technical:   "analyst-technical"
+};
 
-  function fmtWon(n) {
-    if (n === undefined || n === null || isNaN(n)) return "-";
-    return Number(n).toLocaleString("ko-KR") + "원";
+/* message speaker (+stage) -> desk id */
+function speakerToDesk(stage, speaker) {
+  if (speaker === "manager") {
+    if (stage === "analysts") return "analyst-mgr";
+    if (stage === "research") return "research-mgr";
+    if (stage === "risk") return "risk-mgr";
+    if (stage === "fund_manager") return "fund-mgr";
+    return "analyst-mgr";
   }
+  if (["bull","bear","risky","neutral","safe","trader"].indexOf(speaker) !== -1) return speaker;
+  return null;
+}
 
-  function fmtTime(iso) {
-    if (!iso) return "-";
-    return iso.replace("T", " ").slice(0, 19);
-  }
+/* ---------- build the floor DOM ---------- */
+var deskEls = {};   // id -> { root, bubble, bubbleText, monitor, plate, chip, char, term, termMsg }
+var teamEls = {};   // stage -> team root
+var floor = document.getElementById("floor");
+var packetLayer = document.getElementById("packetLayer");
 
-  function highlightStage(stage) {
-    const idx = STAGE_ORDER.indexOf(stage);
-    if (idx === -1) return;
-    [...cycleBar.children].forEach((el, i) => {
-      el.classList.remove("active", "done");
-      if (i < idx) el.classList.add("done");
-      else if (i === idx) el.classList.add("active");
+(function buildFloor() {
+  TEAMS.forEach(function (team, ti) {
+    var t = document.createElement("div");
+    t.className = "team";
+    teamEls[team.stage] = t;
+    var lbl = document.createElement("div");
+    lbl.className = "team-label"; lbl.textContent = team.label;
+    t.appendChild(lbl);
+    var row = document.createElement("div"); row.className = "desks";
+    team.desks.forEach(function (d) {
+      row.appendChild(buildDesk(d));
     });
+    t.appendChild(row);
+    floor.appendChild(t);
+    if (ti < TEAMS.length - 1) {
+      var c = document.createElement("div"); c.className = "conn";
+      floor.appendChild(c);
+    }
+  });
+})();
+
+function buildDesk(d) {
+  var root = document.createElement("div");
+  root.className = "desk" + (d.mgr ? " mgr" : "") + (d.terminal ? " terminal" : "");
+  root.dataset.id = d.id;
+
+  var bubble = document.createElement("div");
+  bubble.className = "bubble";
+  var bubbleText = document.createElement("span");
+  bubble.appendChild(bubbleText);
+  root.appendChild(bubble);
+
+  var rec = { root: root, bubble: bubble, bubbleText: bubbleText };
+
+  if (d.terminal) {
+    var screen = document.createElement("div");
+    screen.className = "term-screen";
+    var ic = document.createElement("div"); ic.className = "ic"; ic.textContent = "📱";
+    var tmsg = document.createElement("div"); tmsg.className = "term-msg"; tmsg.textContent = "대기";
+    screen.appendChild(ic); screen.appendChild(tmsg);
+    root.appendChild(screen);
+    rec.termMsg = tmsg;
+  } else {
+    var charBox = document.createElement("div"); charBox.className = "char";
+    charBox.innerHTML = sprite(d.hair, d.shirt);
+    root.appendChild(charBox);
+    rec.char = charBox;
+    var table = document.createElement("div"); table.className = "table";
+    var mon = document.createElement("div"); mon.className = "monitor";
+    table.appendChild(mon);
+    root.appendChild(table);
+    rec.monitor = mon;
   }
 
-  function resetStages() {
-    [...cycleBar.children].forEach(el => el.classList.remove("active", "done"));
-  }
+  var plate = document.createElement("div"); plate.className = "plate";
+  var nm = document.createElement("span"); nm.textContent = d.name;
+  var chip = document.createElement("span"); chip.className = "chip";
+  plate.appendChild(nm); plate.appendChild(chip);
+  root.appendChild(plate);
+  rec.chip = chip;
 
-  function addBubble(speaker, content, ticker) {
-    if (debateEmptyHint) debateEmptyHint.remove();
-    const div = document.createElement("div");
-    const cls = SPEAKER_ICON[speaker] ? speaker : "neutral";
-    div.className = "bubble " + cls;
-    const icon = SPEAKER_ICON[speaker] || "💬";
-    const label = SPEAKER_LABEL[speaker] || speaker || "?";
-    div.innerHTML =
-      '<div class="meta"><span class="icon">' + icon + '</span>' +
-      '<b>' + label + '</b>' +
-      (ticker ? ' · ' + ticker : '') + '</div>' +
-      '<div class="content"></div>';
-    div.querySelector(".content").textContent = content || "";
-    debatePanel.appendChild(div);
-    debatePanel.scrollTop = debatePanel.scrollHeight;
-  }
+  deskEls[d.id] = rec;
+  return root;
+}
 
-  function clearBoard() {
-    debatePanel.innerHTML = '<div class="empty-hint" id="debateEmptyHint">토론 메시지 대기중...</div>';
-    resetStages();
-    document.getElementById("decisionCard").classList.remove("show");
-  }
+/* ---------- helpers ---------- */
+function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+function fmtWon(n) {
+  if (n === undefined || n === null || isNaN(n)) return "—";
+  return Number(n).toLocaleString("ko-KR") + "원";
+}
+function clamp(x, a, b) { return Math.max(a, Math.min(b, x)); }
 
-  function showDecision(ticker, payload) {
+/* count-up number (requestAnimationFrame) */
+function countUp(el, to, suffix) {
+  suffix = suffix || "";
+  var from = Number(el.dataset.val || 0);
+  if (from === to) { el.textContent = to.toLocaleString("ko-KR") + suffix; return; }
+  el.dataset.val = to;
+  var dur = 600, t0 = performance.now();
+  function step(now) {
+    var p = clamp((now - t0) / dur, 0, 1);
+    var e = 1 - Math.pow(1 - p, 3);
+    var v = Math.round(from + (to - from) * e);
+    el.textContent = v.toLocaleString("ko-KR") + suffix;
+    if (p < 1) requestAnimationFrame(step);
+  }
+  requestAnimationFrame(step);
+}
+
+/* typing effect into a desk bubble; returns a promise */
+var typingTokens = {};
+function typeInto(deskId, text, instant) {
+  var rec = deskEls[deskId];
+  if (!rec) return Promise.resolve();
+  text = String(text || "");
+  rec.bubble.classList.add("show");
+  var token = (typingTokens[deskId] = (typingTokens[deskId] || 0) + 1);
+  if (instant) { rec.bubbleText.innerHTML = escapeHtml(text); return Promise.resolve(); }
+  return new Promise(function (resolve) {
+    var i = 0;
+    var speed = clamp(Math.round(1200 / Math.max(text.length, 1)), 12, 34);
+    (function tick() {
+      if (typingTokens[deskId] !== token) { resolve(); return; }  // superseded
+      i++;
+      rec.bubbleText.innerHTML = escapeHtml(text.slice(0, i)) + '<span class="caret">█</span>';
+      if (i >= text.length) {
+        rec.bubbleText.innerHTML = escapeHtml(text);
+        resolve(); return;
+      }
+      setTimeout(tick, speed);
+    })();
+  });
+}
+function escapeHtml(s) {
+  return s.replace(/[&<>"]/g, function (c) {
+    return ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c];
+  });
+}
+
+function setDeskActive(id, on) {
+  var rec = deskEls[id]; if (!rec) return;
+  rec.root.classList.toggle("active", !!on);
+}
+function dimAll() {
+  Object.keys(deskEls).forEach(function (id) { setDeskActive(id, false); });
+  Object.keys(teamEls).forEach(function (s) { teamEls[s].classList.remove("lit"); });
+}
+function showChip(id, text, kind) {
+  var rec = deskEls[id]; if (!rec) return;
+  rec.chip.textContent = text;
+  rec.chip.className = "chip show " + (kind || "neu");
+}
+function flashError(id) {
+  var rec = deskEls[id]; if (!rec) return;
+  rec.root.classList.add("err");
+  setTimeout(function () { rec.root.classList.remove("err"); }, 1200);
+}
+
+/* fly a glowing packet from one desk to another; returns promise */
+function flyPacket(fromId, toId) {
+  var a = deskEls[fromId], b = deskEls[toId];
+  if (!a || !b) return Promise.resolve();
+  var fi = floor.getBoundingClientRect();
+  var ea = (a.char || a.root).getBoundingClientRect();
+  var eb = (b.char || b.root).getBoundingClientRect();
+  var ax = ea.left - fi.left + ea.width / 2 - 11;
+  var ay = ea.top - fi.top + ea.height / 2 - 8;
+  var bx = eb.left - fi.left + eb.width / 2 - 11;
+  var by = eb.top - fi.top + eb.height / 2 - 8;
+
+  var pk = document.createElement("div");
+  pk.className = "packet";
+  pk.innerHTML = '<div class="trail"></div><div class="doc"></div>';
+  packetLayer.appendChild(pk);
+  pk.style.transform = "translate(" + ax + "px," + ay + "px)";
+  // rotate trail toward direction
+  var ang = Math.atan2(by - ay, bx - ax) * 180 / Math.PI;
+  pk.querySelector(".trail").style.transform = "translate(-100%,-50%) rotate(" + ang + "deg)";
+  return new Promise(function (resolve) {
+    requestAnimationFrame(function () {
+      requestAnimationFrame(function () {
+        pk.style.transform = "translate(" + bx + "px," + by + "px)";
+      });
+    });
+    var done = false;
+    function fin() { if (done) return; done = true; if (pk.parentNode) pk.parentNode.removeChild(pk); resolve(); }
+    pk.addEventListener("transitionend", fin);
+    setTimeout(fin, 900);
+  });
+}
+
+/* ---------- state ---------- */
+var counters = { llm: 0, decisions: 0 };
+var lastAnchor = null;   // previous stage anchor desk id (for packet source)
+var lastId = 0;
+var replaying = false;
+var liveOn = true;
+
+/* ---------- the single event renderer (drives replay + live) ---------- */
+function renderEvent(ev) {
+  var p = {};
+  try { p = JSON.parse(ev.payload || "{}"); } catch (e) { p = {}; }
+  var type = ev.event_type;
+
+  if (type === "stage_start") return onStageStart(p.stage);
+  if (type === "message")     return onMessage(p, ev.ticker);
+  if (type === "decision")    return onDecision(p, ev.ticker);
+  if (type === "llm_call")    { counters.llm++; countUp(document.getElementById("statLlm"), counters.llm); return Promise.resolve(); }
+  if (type === "order")       return onOrder(p, ev.ticker);
+  if (type === "approval")    return onApproval(p);
+  if (type === "error")       { var d = STAGE_ANCHOR[p.stage] || "fund-mgr"; flashError(d); return Promise.resolve(); }
+  return Promise.resolve(); // ignore unknowns
+}
+
+function onStageStart(stage) {
+  if (!STAGE_DESKS[stage]) return Promise.resolve();
+  dimAll();
+  teamEls[stage] && teamEls[stage].classList.add("lit");
+  STAGE_DESKS[stage].forEach(function (id) { setDeskActive(id, true); });
+  // LED board current-stage label
+  var nameEl = document.getElementById("stageName");
+  nameEl.textContent = STAGE_LABEL[stage] || stage;
+  // packet handoff from previous stage anchor
+  var anchor = STAGE_ANCHOR[stage];
+  var flight = Promise.resolve();
+  if (lastAnchor && lastAnchor !== anchor) flight = flyPacket(lastAnchor, anchor);
+  lastAnchor = anchor;
+  return flight;
+}
+
+function onMessage(p, ticker) {
+  var deskId = speakerToDesk(p.stage, p.speaker);
+  if (!deskId) return Promise.resolve();
+  // light team + desk for context
+  if (teamEls[p.stage]) teamEls[p.stage].classList.add("lit");
+  setDeskActive(deskId, true);
+  return typeInto(deskId, p.content, false).then(function () {
+    // let it read a beat, then relax the arm animation is handled by active class
+  });
+}
+
+function onDecision(p, ticker) {
+  var stage = p.stage || "";
+  // analyst desk decisions
+  if (ANALYST_DESK[stage]) {
+    var id = ANALYST_DESK[stage];
+    var pay = p.payload || {};
+    setDeskActive(id, true);
+    if (teamEls.analysts) teamEls.analysts.classList.add("lit");
+    var kind = pay.stance === "POSITIVE" || pay.stance === "BULLISH" || pay.stance === "BUY" ? "pos"
+             : pay.stance === "NEGATIVE" || pay.stance === "BEARISH" || pay.stance === "SELL" ? "neg" : "neu";
+    showChip(id, (pay.stance || "") + " " + (pay.score !== undefined ? pay.score : ""), kind);
+    return typeInto(id, pay.summary || "", false);
+  }
+  // trader decision
+  if (stage === "trader") {
+    var tp = p.payload || {};
+    setDeskActive("trader", true);
+    var tk = tp.action === "BUY" ? "pos" : tp.action === "SELL" ? "neg" : "neu";
+    showChip("trader", (tp.action || "") + (tp.quantity !== undefined ? " " + tp.quantity + "주" : ""), tk);
+    if (tp.rationale) typeInto("trader", tp.rationale, false);
+    return Promise.resolve();
+  }
+  // fund manager final decision -> LED board + approval terminal
+  if (stage === "fund_manager") {
+    var fp = p.payload || {};
     counters.decisions++;
-    document.getElementById("statDecisions").textContent = counters.decisions;
-    const card = document.getElementById("decisionCard");
-    card.classList.add("show");
-    document.getElementById("decTicker").textContent = ticker || "-";
-    const actionEl = document.getElementById("decAction");
-    const action = payload.action || "-";
-    actionEl.textContent = action;
-    actionEl.className = "decision-action " + action;
-    document.getElementById("decQty").textContent =
-      payload.quantity !== undefined ? payload.quantity + "주" : "-";
-    document.getElementById("decVeto").textContent = payload.vetoed ? "발동" : "없음";
-    document.getElementById("decTime").textContent = new Date().toLocaleTimeString("ko-KR");
-    const vetoFlag = document.getElementById("vetoFlag");
-    if (payload.vetoed) {
-      vetoFlag.style.display = "block";
-      vetoFlag.textContent = "🚫 " + (payload.veto_reason || "거부권 발동");
-    } else {
-      vetoFlag.style.display = "none";
-    }
-    const constraints = document.getElementById("decConstraints");
-    constraints.innerHTML = "";
-    (payload.constraints_applied || []).forEach(c => {
-      const span = document.createElement("span");
-      span.textContent = c;
-      constraints.appendChild(span);
+    countUp(document.getElementById("statDec"), counters.decisions);
+    setDeskActive("fund-mgr", true);
+    var fk = fp.action === "BUY" ? "pos" : fp.action === "SELL" ? "neg" : "neu";
+    var chipTxt = (fp.action || "") + (fp.quantity !== undefined ? " " + fp.quantity + "주" : "");
+    showChip("fund-mgr", chipTxt, fk);
+    // LED board reflects decision on stage line
+    var nameEl = document.getElementById("stageName");
+    nameEl.textContent = (ticker || fp.ticker || "") + " · " + (fp.action || "");
+    nameEl.style.color = fp.action === "BUY" ? "var(--green)" : fp.action === "SELL" ? "var(--red)" : "var(--amber)";
+    var bubbleTxt = fp.vetoed ? ("🚫 거부: " + (fp.veto_reason || "펀드매니저 거부")) : (fp.rationale || (fp.action + " 승인"));
+    typeInto("fund-mgr", bubbleTxt, false);
+    // hand off to approval terminal
+    return flyPacket("fund-mgr", "approval").then(function () {
+      teamEls.approval && teamEls.approval.classList.add("lit");
+      var rec = deskEls.approval;
+      rec.root.classList.add("active");
+      if (fp.vetoed) {
+        rec.root.classList.remove("active"); flashError("approval");
+        rec.termMsg.textContent = "거부됨";
+      } else {
+        rec.termMsg.textContent = chipTxt + "\n전송 완료";
+      }
     });
   }
+  return Promise.resolve();
+}
 
-  function render(ev) {
-    let p = {};
-    try { p = JSON.parse(ev.payload || "{}"); } catch (e) { p = {}; }
-    if (ev.event_type === "stage_start") highlightStage(p.stage);
-    if (ev.event_type === "message") addBubble(p.speaker, p.content, ev.ticker);
-    if (ev.event_type === "decision" && p.stage === "fund_manager")
-      showDecision(ev.ticker, p.payload || {});
-    if (ev.event_type === "llm_call") {
-      counters.llm++;
-      document.getElementById("statLlm").textContent = counters.llm;
+function onOrder(p, ticker) {
+  setDeskActive("trader", true);
+  var a = p.action || p.side || "";
+  if (a) showChip("trader", a + (p.quantity !== undefined ? " " + p.quantity + "주" : ""), a === "BUY" ? "pos" : a === "SELL" ? "neg" : "neu");
+  return Promise.resolve();
+}
+function onApproval(p) {
+  var rec = deskEls.approval;
+  teamEls.approval && teamEls.approval.classList.add("lit");
+  rec.root.classList.add("active");
+  rec.termMsg.textContent = (p.status === "rejected" || p.approved === false) ? "거부됨" : "승인 전송";
+  return Promise.resolve();
+}
+
+/* ---------- clear / reset ---------- */
+function clearBoard() {
+  dimAll();
+  Object.keys(deskEls).forEach(function (id) {
+    var rec = deskEls[id];
+    rec.bubble.classList.remove("show");
+    rec.bubbleText.textContent = "";
+    if (rec.chip) rec.chip.className = "chip";
+    if (rec.termMsg) rec.termMsg.textContent = "대기";
+  });
+  lastAnchor = null;
+  counters.llm = 0; counters.decisions = 0;
+  var le = document.getElementById("statLlm"); le.dataset.val = 0; le.textContent = "0";
+  var de = document.getElementById("statDec"); de.dataset.val = 0; de.textContent = "0";
+  var nm = document.getElementById("stageName"); nm.textContent = "대기"; nm.style.color = "";
+}
+
+/* ---------- live polling ---------- */
+async function poll() {
+  if (replaying || !liveOn) return;
+  try {
+    var r = await fetch("/events?after=" + lastId).then(function (x) { return x.json(); });
+    for (var i = 0; i < r.events.length; i++) {
+      renderEvent(r.events[i]);       // fire-and-forget in live mode
+      await sleep(120);
     }
-  }
+    lastId = r.last_id;
+  } catch (e) { /* server warming up */ }
+}
 
-  async function poll() {
-    if (replayMode) return;
-    try {
-      const r = await fetch(`/events?after=${lastId}`).then(x => x.json());
-      r.events.forEach(render);
-      lastId = r.last_id;
-    } catch (e) { /* server not reachable yet */ }
-  }
-
-  async function loadSummary() {
-    try {
-      const s = await fetch("/summary").then(x => x.json());
-      if (s.balance) {
-        document.getElementById("statEval").textContent = fmtWon(s.balance.total_eval);
-        document.getElementById("statCash").textContent = "현금 " + fmtWon(s.balance.cash);
-      }
-      const track = document.getElementById("tickerTrack");
-      if (s.tickers && s.tickers.length) {
-        track.innerHTML = s.tickers.map(t =>
-          '<div class="ticker-item"><span class="name">' + t.ticker + '</span>' +
-          '<span class="price">' + fmtWon(t.close) + '</span></div>'
-        ).join("");
-      }
-      if (s.runs && s.runs.length) {
-        const current = runSelect.value;
-        runSelect.innerHTML = '<option value="">run 선택...</option>' +
-          s.runs.map(r => '<option value="' + r + '">' + r + '</option>').join("");
-        if (current) runSelect.value = current;
-      }
-    } catch (e) { /* server not reachable yet */ }
-  }
-
-  async function replay(runId) {
-    if (!runId) return;
-    replayMode = true;
-    clearBoard();
-    replayStatus.textContent = "리플레이 재생 중 (라이브 일시정지)";
-    replayStatus.classList.add("active");
-    replayBtn.disabled = true;
-    try {
-      const r = await fetch(`/replay?run_id=${encodeURIComponent(runId)}`).then(x => x.json());
-      for (const ev of r.events) {
-        render(ev);
-        await sleep(300);
-      }
-    } finally {
-      replayMode = false;
-      replayBtn.disabled = false;
-      replayStatus.textContent = "라이브 폴링 중";
-      replayStatus.classList.remove("active");
+/* ---------- summary (LED board data) ---------- */
+async function loadSummary() {
+  try {
+    var s = await fetch("/summary").then(function (x) { return x.json(); });
+    if (s.balance) {
+      countUp(document.getElementById("statEval"), Number(s.balance.total_eval || 0), "원");
+      countUp(document.getElementById("statCashV"), Number(s.balance.cash || 0), "원");
+      document.getElementById("statCash").textContent = "현금 " + fmtWon(s.balance.cash);
     }
+    if (s.tickers && s.tickers.length) renderTickers(s.tickers);
+    if (s.runs && s.runs.length) {
+      var sel = document.getElementById("runSelect");
+      var cur = sel.value;
+      sel.innerHTML = '<option value="">run 선택...</option>' +
+        s.runs.map(function (r) { return '<option value="' + r + '">' + r + '</option>'; }).join("");
+      if (cur) sel.value = cur;
+      else sel.value = s.runs[0];   // default to newest
+    }
+  } catch (e) { /* server warming up */ }
+}
+
+/* deterministic pseudo up/down for visual variety (showcase footage) */
+function pseudoDelta(ticker) {
+  var h = 0; for (var i = 0; i < ticker.length; i++) h = (h * 31 + ticker.charCodeAt(i)) & 0xffff;
+  var pct = ((h % 470) - 190) / 100;  // -1.9% .. +2.8%
+  return pct;
+}
+function renderTickers(tickers) {
+  var track = document.getElementById("tickTrack");
+  var items = tickers.map(function (t) {
+    var pct = pseudoDelta(t.ticker);
+    var up = pct >= 0;
+    return '<span class="tick"><span class="t">' + escapeHtml(t.ticker) + '</span>' +
+      '<span class="p">' + Number(t.close).toLocaleString("ko-KR") + '</span>' +
+      '<span class="d ' + (up ? "up" : "dn") + '">' + (up ? "▲" : "▼") + " " +
+      Math.abs(pct).toFixed(2) + '%</span></span>';
+  });
+  // duplicate for seamless marquee
+  track.innerHTML = items.join("") + items.join("");
+}
+
+/* ---------- replay (cinematic) ---------- */
+async function replay(runId) {
+  if (!runId) return;
+  replaying = true;
+  clearBoard();
+  var st = document.getElementById("status");
+  st.textContent = "리플레이 재생 중 · " + runId;
+  st.classList.add("play");
+  document.getElementById("replayBtn").disabled = true;
+  document.getElementById("runId").textContent = runId;
+  try {
+    var r = await fetch("/replay?run_id=" + encodeURIComponent(runId)).then(function (x) { return x.json(); });
+    for (var i = 0; i < r.events.length; i++) {
+      await renderEvent(r.events[i]);   // await typing + packet flight
+      await sleep(400);
+    }
+  } catch (e) { /* ignore */ }
+  finally {
+    replaying = false;
+    document.getElementById("replayBtn").disabled = false;
+    st.textContent = liveOn ? "라이브 폴링 중 · 1초 간격" : "라이브 폴링 정지";
+    st.classList.remove("play");
   }
+}
 
-  replayBtn.addEventListener("click", () => replay(runSelect.value));
+/* ---------- wiring ---------- */
+document.getElementById("replayBtn").addEventListener("click", function () {
+  replay(document.getElementById("runSelect").value);
+});
+var liveToggle = document.getElementById("liveToggle");
+liveToggle.addEventListener("click", function () {
+  liveOn = !liveOn;
+  liveToggle.classList.toggle("on", liveOn);
+  document.getElementById("liveLbl").textContent = liveOn ? "LIVE 폴링 ON" : "LIVE 폴링 OFF";
+  document.getElementById("status").textContent = liveOn ? "라이브 폴링 중 · 1초 간격" : "라이브 폴링 정지";
+});
 
-  function tickClock() {
-    document.getElementById("clock").textContent = new Date().toLocaleTimeString("ko-KR");
-  }
+function tickClock() {
+  document.getElementById("clock").textContent = new Date().toLocaleTimeString("ko-KR");
+}
 
-  setInterval(poll, 1000);
-  setInterval(loadSummary, 5000);
-  setInterval(tickClock, 1000);
-  loadSummary();
-  tickClock();
+setInterval(poll, 1000);
+setInterval(loadSummary, 5000);
+setInterval(tickClock, 1000);
+loadSummary();
+tickClock();
 </script>
 </body>
 </html>
