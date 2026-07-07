@@ -39,10 +39,11 @@
     color: var(--ink);
     font-family: -apple-system, "SF Pro Text", "Helvetica Neue", "Apple SD Gothic Neo",
       "Malgun Gothic", "Noto Sans KR", sans-serif;
-    overflow-x: hidden;
+    overflow: hidden;
     -webkit-font-smoothing: antialiased;
   }
-  body { min-height: 100vh; display: flex; flex-direction: column; }
+  html, body { height: 100%; }
+  body { display: flex; flex-direction: column; }
 
   /* ============ TOP : WALL-MOUNTED STATUS DISPLAY ============ */
   .board {
@@ -124,21 +125,22 @@
     display: flex; gap: 12px; align-items: stretch;
   }
 
-  .floor-wrap { flex: 1; min-width: 0; margin: 0; }
+  /* scale-to-fit: floor-wrap is the flexible viewport slot; .floor is a
+     fixed-design-size canvas that gets transform:scale()'d (+ positioned) by
+     JS to exactly fill floor-wrap with no scrollbars on either axis. */
+  .floor-wrap { flex: 1; min-width: 0; margin: 0; position: relative; overflow: hidden; }
   .floor {
-    height: 100%;
-    overflow-x: auto; overflow-y: hidden; padding: 4px 2px 14px;
-    scrollbar-width: thin; scrollbar-color: var(--line2) transparent;
+    position: absolute; top: 0; left: 0;
+    width: 1500px; height: 760px;
+    transform-origin: 0 0;
+    padding: 4px 2px 10px;
   }
-  .floor::-webkit-scrollbar { height: 10px; }
-  .floor::-webkit-scrollbar-thumb { background: var(--line2); border-radius: 5px; }
-  .floor::-webkit-scrollbar-track { background: transparent; }
 
   /* the wooden office floor */
   .floor-inner {
-    position: relative; display: flex; align-items: stretch; gap: 46px;
-    min-width: 1680px; height: 100%;
-    padding: 30px 40px 26px;
+    position: relative; display: flex; align-items: stretch; gap: 22px;
+    width: 100%; height: 100%;
+    padding: 14px 22px 12px;
     border-radius: 16px;
     border: 1px solid var(--line2);
     background:
@@ -159,14 +161,15 @@
 
   /* a vertical zone column */
   .zone {
-    position: relative; display: flex; flex-direction: column; gap: 26px;
-    justify-content: flex-start;
+    position: relative; display: flex; flex-direction: column; gap: 12px;
+    justify-content: center;
   }
   .zone.center { justify-content: center; }
+  .zone.decision { justify-content: center; gap: 10px; }
   .zone-head {
-    font-size: 12px; letter-spacing: 0.18em; font-weight: 700; text-transform: uppercase;
-    color: var(--ink2); text-align: center; margin-bottom: 2px;
-    padding: 5px 0; border-bottom: 2px solid var(--line2);
+    font-size: 11px; letter-spacing: 0.16em; font-weight: 700; text-transform: uppercase;
+    color: var(--ink2); text-align: center; margin-bottom: 1px;
+    padding: 3px 0; border-bottom: 2px solid var(--line2);
   }
   .zone.analysis .zone-head { color: #2f5aa8; border-color: rgba(63,118,201,0.4); }
   .zone.decision .zone-head { color: #b0483f; border-color: rgba(224,122,58,0.45); }
@@ -185,8 +188,8 @@
 
   /* ---- team cubicle (partition) ---- */
   .team {
-    display: flex; flex-direction: column; align-items: center; gap: 4px;
-    padding: 14px 18px 12px; border-radius: 14px 14px 10px 10px; position: relative;
+    display: flex; flex-direction: column; align-items: center; gap: 3px;
+    padding: 9px 14px 8px; border-radius: 14px 14px 10px 10px; position: relative;
     background: linear-gradient(180deg, rgba(255,255,255,0.55), rgba(255,255,255,0.22));
     border: 1px solid var(--line);
     /* frosted cubicle divider: soft fabric panel behind */
@@ -204,28 +207,28 @@
   .team.lit { border-color: var(--tc, var(--blue)); background: linear-gradient(180deg, var(--tcbg, rgba(63,118,201,0.10)), rgba(255,255,255,0.35)); box-shadow: inset 0 1px 0 rgba(255,255,255,0.85), 0 8px 22px rgba(120,90,45,0.2); }
 
   .team-label {
-    font-size: 11px; letter-spacing: 0.06em; color: var(--ink2); font-weight: 700;
-    margin-bottom: 8px; white-space: nowrap;
+    font-size: 10.5px; letter-spacing: 0.06em; color: var(--ink2); font-weight: 700;
+    margin-bottom: 5px; white-space: nowrap;
     display: inline-flex; align-items: center; gap: 6px;
-    padding: 3px 12px; border-radius: 20px; background: rgba(255,255,255,0.6);
+    padding: 2px 11px; border-radius: 20px; background: rgba(255,255,255,0.6);
     border: 1px solid var(--line);
   }
   .team.lit .team-label { color: var(--tc, var(--blue)); border-color: var(--tc, var(--blue)); }
-  .desks { display: flex; gap: 18px; align-items: flex-end; justify-content: center; }
+  .desks { display: flex; gap: 14px; align-items: flex-end; justify-content: center; }
 
   /* ---- a desk unit ---- */
   .desk {
-    width: 108px; display: flex; flex-direction: column; align-items: center;
-    position: relative; padding-top: 60px;
+    width: 100px; display: flex; flex-direction: column; align-items: center;
+    position: relative; padding-top: 46px;
   }
-  .desk.mgr { width: 112px; }
+  .desk.mgr { width: 104px; }
 
-  /* speech bubble — generous, wraps, never clipped */
+  /* speech bubble — one active bubble per team, clamped, wraps, never clipped */
   .bubble {
     position: absolute; bottom: 100%; left: 50%; transform: translate(-50%, 8px);
-    width: 176px; max-width: 176px; margin-bottom: 8px;
+    width: 220px; max-width: 240px; margin-bottom: 8px;
     background: var(--panel); border: 1px solid var(--line2);
-    border-radius: 12px; padding: 9px 11px;
+    border-radius: 12px; padding: 9px 12px;
     font-size: 11.5px; line-height: 1.5; color: var(--ink);
     box-shadow: 0 10px 26px rgba(90,65,30,0.22);
     opacity: 0; pointer-events: none; transition: opacity .25s, transform .25s;
@@ -241,6 +244,12 @@
     content: ""; position: absolute; top: 100%; left: 50%; transform: translateX(-50%) translateY(1px);
     border: 8px solid transparent; border-top-color: var(--line2);
   }
+  /* opens leftward when the desk sits near the right edge of the floor,
+     so the bubble never clips outside the zone/screen */
+  .bubble.flip { left: auto; right: 0; transform: translate(0, 8px); }
+  .desk .bubble.flip.show { transform: translate(0, 0); }
+  .bubble.flip::after { left: auto; right: 18px; transform: translateX(0); }
+  .bubble.flip::before { left: auto; right: 18px; transform: translateX(1px); }
   .bubble .caret { display: inline-block; width: 6px; color: var(--blue); animation: blink .8s steps(1) infinite; }
   @keyframes blink { 50% { opacity: 0; } }
 
@@ -269,7 +278,7 @@
 
   /* nameplate */
   .plate {
-    margin-top: 9px; font-size: 10.5px; letter-spacing: 0.01em;
+    margin-top: 6px; font-size: 10.5px; letter-spacing: 0.01em;
     color: var(--ink2); text-align: center; white-space: nowrap;
     padding: 3px 8px; border-radius: 12px; border: 1px solid transparent;
     display: flex; flex-direction: column; align-items: center; gap: 3px; font-weight: 600;
@@ -681,8 +690,30 @@ function speakerToDesk(stage, speaker) {
 /* ---------- build the floor DOM (zone-based layout) ---------- */
 var deskEls = {};   // id -> record
 var teamEls = {};   // stage -> team root
+var DESK_TEAM = {}; // desk id -> owning team stage (for one-bubble-per-team)
 var floor = document.getElementById("floor");
 var packetLayer = document.getElementById("packetLayer");
+
+/* ---------- scale-to-fit: keep the whole floor on one screen, no scroll ---------- */
+var floorScaleEl = document.querySelector(".floor");
+var floorWrapEl = document.querySelector(".floor-wrap");
+var DESIGN_W = 1500, DESIGN_H = 760;
+var curScale = 1;
+function fitFloor() {
+  if (!floorWrapEl || !floorScaleEl) return;
+  var w = floorWrapEl.clientWidth, h = floorWrapEl.clientHeight;
+  if (!w || !h) return;
+  var s = Math.min(w / DESIGN_W, h / DESIGN_H);
+  s = Math.max(0.35, Math.min(1.6, s));
+  curScale = s;
+  var left = Math.round((w - DESIGN_W * s) / 2);
+  var top = Math.round((h - DESIGN_H * s) / 2);
+  floorScaleEl.style.left = left + "px";
+  floorScaleEl.style.top = top + "px";
+  floorScaleEl.style.transform = "scale(" + s + ")";
+}
+window.addEventListener("resize", fitFloor);
+window.addEventListener("load", fitFloor);
 
 (function buildFloor() {
   // index teams by stage
@@ -709,6 +740,7 @@ var packetLayer = document.getElementById("packetLayer");
       floor.appendChild(f);
     }
   });
+  fitFloor();
 })();
 
 function buildTeam(team) {
@@ -721,7 +753,7 @@ function buildTeam(team) {
   lbl.className = "team-label"; lbl.textContent = team.label;
   t.appendChild(lbl);
   var row = document.createElement("div"); row.className = "desks";
-  team.desks.forEach(function (d) { row.appendChild(buildDesk(d)); });
+  team.desks.forEach(function (d) { DESK_TEAM[d.id] = team.stage; row.appendChild(buildDesk(d)); });
   t.appendChild(row);
   return t;
 }
@@ -844,6 +876,38 @@ function flashError(id) {
   setTimeout(function () { rec.root.classList.remove("err"); }, 1200);
 }
 
+/* ---------- one active bubble per team zone at a time ---------- */
+var lastBubbleDesk = {}; // team stage -> desk id currently showing a full bubble
+function showBubbleExclusive(deskId) {
+  var team = DESK_TEAM[deskId];
+  if (team) {
+    var prev = lastBubbleDesk[team];
+    if (prev && prev !== deskId) {
+      var prevRec = deskEls[prev];
+      if (prevRec) {
+        prevRec.bubble.classList.remove("show");     // fade out the previous speaker's bubble
+        typingTokens[prev] = (typingTokens[prev] || 0) + 1; // stop any in-flight typing on it
+      }
+    }
+    lastBubbleDesk[team] = deskId;
+  }
+}
+
+/* clamp + anchor: keep the bubble inside the floor bounds, opening leftward
+   when the desk sits near the right edge so it never clips */
+function positionBubble(deskId) {
+  var rec = deskEls[deskId];
+  if (!rec) return;
+  var floorRect = floor.getBoundingClientRect();
+  var deskRect = rec.root.getBoundingClientRect();
+  var s = curScale || 1;
+  var half = 120 * s;   // half of the ~240px max bubble width, in current screen px
+  var margin = 10 * s;
+  var deskCenterX = deskRect.left + deskRect.width / 2;
+  var overflowsRight = (deskCenterX + half) > (floorRect.right - margin);
+  rec.bubble.classList.toggle("flip", !!overflowsRight);
+}
+
 /* fly a glowing packet from one desk to another; returns promise */
 function flyPacket(fromId, toId) {
   var a = deskEls[fromId], b = deskEls[toId];
@@ -851,10 +915,15 @@ function flyPacket(fromId, toId) {
   var fi = floor.getBoundingClientRect();
   var ea = (a.char || a.root).getBoundingClientRect();
   var eb = (b.char || b.root).getBoundingClientRect();
-  var ax = ea.left - fi.left + ea.width / 2 - 12 + floor.scrollLeft;
-  var ay = ea.top - fi.top + ea.height / 2 - 9;
-  var bx = eb.left - fi.left + eb.width / 2 - 12 + floor.scrollLeft;
-  var by = eb.top - fi.top + eb.height / 2 - 9;
+  // getBoundingClientRect() is post-transform (post-scale) screen px, but the
+  // packet lives inside the scaled ancestor, so its own transform:translate()
+  // operates in pre-scale local px — divide the screen-space delta by the
+  // current scale factor to land in the right spot without double-scaling.
+  var s = curScale || 1;
+  var ax = (ea.left - fi.left + ea.width / 2) / s - 12;
+  var ay = (ea.top - fi.top + ea.height / 2) / s - 9;
+  var bx = (eb.left - fi.left + eb.width / 2) / s - 12;
+  var by = (eb.top - fi.top + eb.height / 2) / s - 9;
 
   var pk = document.createElement("div");
   pk.className = "packet";
@@ -919,6 +988,8 @@ function onMessage(p, ticker) {
   if (!deskId) return Promise.resolve();
   if (teamEls[p.stage]) teamEls[p.stage].classList.add("lit");
   setDeskActive(deskId, true);
+  showBubbleExclusive(deskId);
+  positionBubble(deskId);
   return typeInto(deskId, p.content, false);
 }
 
@@ -933,6 +1004,8 @@ function onDecision(p, ticker) {
     var kind = pay.stance === "POSITIVE" || pay.stance === "BULLISH" || pay.stance === "BUY" ? "pos"
              : pay.stance === "NEGATIVE" || pay.stance === "BEARISH" || pay.stance === "SELL" ? "neg" : "neu";
     showChip(id, (pay.stance || "") + " " + (pay.score !== undefined ? pay.score : ""), kind);
+    showBubbleExclusive(id);
+    positionBubble(id);
     return typeInto(id, pay.summary || "", false);
   }
   // trader decision
@@ -941,7 +1014,11 @@ function onDecision(p, ticker) {
     setDeskActive("trader", true);
     var tk = tp.action === "BUY" ? "pos" : tp.action === "SELL" ? "neg" : "neu";
     showChip("trader", (tp.action || "") + (tp.quantity !== undefined ? " " + tp.quantity + "주" : ""), tk);
-    if (tp.rationale) typeInto("trader", tp.rationale, false);
+    if (tp.rationale) {
+      showBubbleExclusive("trader");
+      positionBubble("trader");
+      typeInto("trader", tp.rationale, false);
+    }
     return Promise.resolve();
   }
   // fund manager final decision -> status screen + approval terminal
@@ -958,6 +1035,8 @@ function onDecision(p, ticker) {
     nameEl.textContent = stockLabel(ticker || fp.ticker, fp.name) + " · " + (fp.action || "");
     nameEl.style.color = fp.action === "BUY" ? "#4fe0a0" : fp.action === "SELL" ? "#ff7d92" : "#ffce7a";
     var bubbleTxt = fp.vetoed ? ("🚫 거부: " + (fp.veto_reason || "펀드매니저 거부")) : (fp.rationale || (fp.action + " 승인"));
+    showBubbleExclusive("fund-mgr");
+    positionBubble("fund-mgr");
     typeInto("fund-mgr", bubbleTxt, false);
     // hand off to approval terminal
     return flyPacket("fund-mgr", "approval").then(function () {
@@ -1000,6 +1079,7 @@ function clearBoard() {
     if (rec.termMsg) rec.termMsg.textContent = "대기";
   });
   lastAnchor = null;
+  lastBubbleDesk = {};
   counters.llm = 0; counters.decisions = 0;
   var le = document.getElementById("statLlm"); le.dataset.val = 0; le.textContent = "0";
   var de = document.getElementById("statDec"); de.dataset.val = 0; de.textContent = "0";
@@ -1106,6 +1186,7 @@ setInterval(loadSummary, 5000);
 setInterval(tickClock, 1000);
 loadSummary();
 tickClock();
+fitFloor();
 
 /* ============ 보유종목 실시간 시세 사이드 패널 ============ */
 (function () {
